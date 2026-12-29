@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type * as React from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
 import type { Vehicle, VehicleStatus } from '@xpeng/protocol/src/vehicles';
 import { resolveCloudCapabilities, type CloudCapabilities } from '@xpeng/protocol/src/cloud-capability';
 import { seatCommand, type SeatKind, type SeatZone } from '@xpeng/protocol/src/commands';
@@ -16,6 +16,7 @@ import { AppOnlyTag } from '../app-only-tag';
 import { Icon } from '../icons';
 import { useCommandRunner } from '../command-runner';
 import { usePalette } from '../../core/theme';
+import { tempFromBarX } from '../temp-scale';
 
 const DASH = '—';
 
@@ -58,6 +59,78 @@ export function ClimateControlSheet({
   const wind = h?.hvac_wind_speed === undefined ? DASH : String(h.hvac_wind_speed);
   const auto = h?.hvac_auto === undefined ? DASH : h.hvac_auto === 1 ? 'AUTO' : '手动';
   const tempPending = runner.stateOf('hvac.temp') === 'pending';
+
+  // 刻度条拖动/点选：本地预览 + 松手时提交一次，避免连续手势下发多条指令。
+  const [preview, setPreview] = useState<number | null>(null);
+  const barRef = useRef<React.ComponentRef<typeof View>>(null);
+  const barWidthRef = useRef(0);
+  const barPageXRef = useRef(0);
+  const previewRef = useRef<number | null>(null);
+  const displayTemp = preview ?? target;
+
+  // 记录刻度条在窗口中的左缘与宽度，换算改用 pageX（不受子元素 locationX 影响，
+  // 避免点选/拖动落到子刻度 View 上时错发 16°C）。
+  const measureBar = () => {
+    barRef.current?.measureInWindow((x, _y, w) => {
+      barPageXRef.current = x;
+      barWidthRef.current = w;
+    });
+  };
+
+  const tempAtPageX = (pageX: number): number | null =>
+    tempFromBarX(pageX - barPageXRef.current, barWidthRef.current);
+
+  function commitTemp(next: number) {
+    if (tempPending) return;
+    // target 非有限（如 NaN）时回退到 22，避免把 NaN 传给命令层。
+    const base = Number.isFinite(target) ? Math.round(target) : 22;
+    // 已是同一整数目标：无需下发。
+    if (Number.isFinite(target) && target === next) return;
+    const delta = next - base;
+    // 先按用户选择的整数档更新本地展示，避免卡在旧小数。
+    setTemp(next);
+    // 取整后同档则只更新展示，不发无意义的重复指令。
+    if (delta === 0) return;
+    void changeTemp(delta, base);
+  }
+
+  const tempBarResponder = useMemo(
+    () =>
+      PanResponder.create({
+        // 按下不抢 responder（点选交给 Pressable.onPress）；仅在明确横向拖动时接管，
+        // 纵向滑动仍交回外层 ScrollView 正常滚动。
+        onStartShouldSetPanResponder: () => false,
+        onMoveShouldSetPanResponder: (_evt, g) =>
+          !tempPending && Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
+        onPanResponderTerminationRequest: () => true,
+        onPanResponderGrant: (evt) => {
+          const t = tempAtPageX(evt.nativeEvent.pageX);
+          previewRef.current = t;
+          setPreview(t);
+        },
+        onPanResponderMove: (_evt, g) => {
+          const t = tempAtPageX(g.moveX);
+          previewRef.current = t;
+          setPreview(t);
+        },
+        onPanResponderRelease: () => {
+          const t = previewRef.current;
+          previewRef.current = null;
+          setPreview(null);
+          if (t !== null) commitTemp(t);
+        },
+        onPanResponderTerminate: () => {
+          previewRef.current = null;
+          setPreview(null);
+        },
+      }),
+    [target, tempPending],
+  );
+
+  const handleTempBarPress = (pageX: number) => {
+    const t = tempAtPageX(pageX);
+    if (t !== null) commitTemp(t);
+  };
 
   // 云端专属车控分区：仅在当前车型支持时渲染，内容全空则整块不出（主车控页不加长）。
   // 前后除霜共用 `instant.hvac.hvac_defrost` 一个状态位：渲染一律取 `pendingField` 的最新值
@@ -107,13 +180,16 @@ export function ClimateControlSheet({
   // 弹窗重开或远端目标温度变化时清掉本地乐观值，避免卡在旧预设。
   useEffect(() => {
     setTemp(null);
+    // 拖动中被外部异常关闭时，残留的 preview 会覆盖 displayTemp，一并清理。
+    previewRef.current = null;
+    setPreview(null);
   }, [visible, remoteTemp]);
 
   const stateOf = (id: string) => runner.stateOf(id);
 
-  async function changeTemp(delta: number) {
+  async function changeTemp(delta: number, base: number = target) {
     if (tempPending) return;
-    const next = await runner.changeTemp(target, delta);
+    const next = await runner.changeTemp(base, delta);
     setTemp(next);
   }
 
@@ -134,7 +210,8 @@ export function ClimateControlSheet({
       visible={visible}
       onClose={onClose}
       title="空调与温控"
-      height="86%"
+      maxHeight="86%"
+      autoHeight
       footer={
         <FeedbackBar
           kind={feedback.kind}
@@ -143,18 +220,18 @@ export function ClimateControlSheet({
         />
       }>
       <ScrollView
-        className="flex-1"
+        style={{ flexShrink: 1 }}
         contentContainerClassName="px-4 py-4 gap-4"
         showsVerticalScrollIndicator={false}>
         <View className="bg-inset border border-outline-variant rounded-lg px-3.5 py-3 flex-row items-center justify-between">
           <View className="flex-1">
-            <Text className="text-[10px] font-label text-on-surface-variant">实时舱内遥测</Text>
+            <Text className="text-[11px] font-label text-on-surface-variant">实时舱内遥测</Text>
             <Text className="text-[11px] font-label text-on-surface tabular-nums mt-0.5">
               {`车内实测 ${inner}°C · 风量 ${wind} 档 · ${auto}`}
             </Text>
           </View>
           <View className="flex-row items-center gap-2.5">
-            <Text className="text-[10px] font-label text-on-surface">空调开关</Text>
+            <Text className="text-[11px] font-label text-on-surface">空调开关</Text>
             <HardwareSwitch
               value={hvacOn}
               onChange={() => void runner.runId(hvacOn ? 'hvac.off' : 'hvac.on')}
@@ -173,11 +250,11 @@ export function ClimateControlSheet({
               <Text className="text-[22px] font-icon text-inverse-on-surface">{Icon.remove}</Text>
             </Pressable>
             <View className="items-center">
-              <Text className="text-[10px] font-label text-on-surface-variant">目标温度</Text>
+              <Text className="text-[11px] font-label text-on-surface-variant">目标温度</Text>
               <Text
                 className="text-on-surface font-headline font-bold tabular-nums tracking-tight"
                 style={{ fontSize: 40, lineHeight: 44 }}>
-                {`${target}°C`}
+                {`${displayTemp}°C`}
               </Text>
             </View>
             <Pressable
@@ -190,13 +267,25 @@ export function ClimateControlSheet({
           </View>
 
           <View className="w-full gap-2 pt-1">
-            <View className="w-full flex-row items-end justify-between h-6 px-1 border-b border-outline-variant pb-1.5">
+            <View
+              ref={barRef}
+              className="w-full flex-row items-end justify-between h-6 px-1 border-b border-outline-variant pb-1.5"
+              onLayout={measureBar}
+              {...tempBarResponder.panHandlers}>
+              <Pressable
+                onPress={(evt) => handleTempBarPress(evt.nativeEvent.pageX)}
+                accessibilityRole="adjustable"
+                accessibilityLabel={`目标温度 ${displayTemp} 摄氏度`}
+                accessibilityHint="左右拖动或点选刻度条调整温度"
+                className="absolute inset-0"
+              />
               {Array.from({ length: 15 }).map((_, index) => {
                 const value = 16 + index;
-                const current = value === target;
+                const current = value === displayTemp;
                 return (
                   <View
                     key={value}
+                    pointerEvents="none"
                     style={{
                       width: current ? 4 : 1,
                       height: current ? 16 : value % 2 === 0 ? 10 : 6,
@@ -211,18 +300,18 @@ export function ClimateControlSheet({
               })}
             </View>
             <View className="w-full flex-row justify-between items-center">
-              <Text className="text-[10px] font-label text-on-surface-variant">16°C</Text>
-              <Text className="text-[10px] font-label text-on-surface-variant">
-                手动调温 16°C–30°C · 步进 1°C
+              <Text className="text-[11px] font-label text-on-surface-variant">16°C</Text>
+              <Text className="text-[11px] font-label text-on-surface-variant">
+                点选或横拖调温 · 16°C–30°C · 步进 1°C
               </Text>
-              <Text className="text-[10px] font-label text-on-surface-variant">30°C</Text>
+              <Text className="text-[11px] font-label text-on-surface-variant">30°C</Text>
             </View>
           </View>
         </View>
 
         {hasQuickPreset ? (
           <View className="gap-2">
-            <Text className="text-[10px] font-label text-on-surface-variant">
+            <Text className="text-[11px] font-label text-on-surface-variant">
               一键情景（预设直达 · 含 32°C 强效档）
             </Text>
             <View className="flex-row gap-2.5">
@@ -262,7 +351,7 @@ export function ClimateControlSheet({
                   <Text className="text-[12px] font-body text-on-surface">前挡除霜</Text>
                   {defrostRead.pending ? (
                     <Text
-                      className="text-[10px] font-label"
+                      className="text-[11px] font-label"
                       style={{ color: palette['accent-ink'] }}>
                       待确认
                     </Text>
@@ -281,7 +370,7 @@ export function ClimateControlSheet({
                   <Text className="text-[12px] font-body text-on-surface">后挡除霜</Text>
                   {defrostRead.pending ? (
                     <Text
-                      className="text-[10px] font-label"
+                      className="text-[11px] font-label"
                       style={{ color: palette['accent-ink'] }}>
                       待确认
                     </Text>
@@ -295,7 +384,7 @@ export function ClimateControlSheet({
               </View>
             ) : null}
             {caps.frontDeforest && caps.rearDeforest ? (
-              <Text className="text-[10px] font-label text-on-surface-variant">
+              <Text className="text-[11px] font-label text-on-surface-variant">
                 前后除霜共用状态回读，开启任一路均显示为开
               </Text>
             ) : null}
@@ -362,7 +451,7 @@ export function ClimateControlSheet({
 
         {hasCloudSection ? (
           <View className="gap-1 pt-1">
-            <Text className="text-[10px] font-label text-on-surface-variant">
+            <Text className="text-[11px] font-label text-on-surface-variant">
               理论兼容项未实车验证，异常可导出日志反馈
             </Text>
             {onShareLog ? (
@@ -389,7 +478,7 @@ function CloudGroup({ title, children }: { title: string; children: React.ReactN
   return (
     <View className="border-t border-outline-variant pt-3 gap-1">
       <View className="flex-row items-center gap-1.5">
-        <Text className="text-[10px] font-label text-on-surface-variant">{title}</Text>
+        <Text className="text-[11px] font-label text-on-surface-variant">{title}</Text>
         <AppOnlyTag label="理论兼容" tone="neutral" />
       </View>
       {children}
@@ -447,7 +536,7 @@ function PresetKeycap({
       ) : (
         <Text className="text-[15px] font-headline text-on-surface">{label}</Text>
       )}
-      <Text className="text-[10px] font-label text-on-surface-variant tabular-nums">{temp}</Text>
+      <Text className="text-[11px] font-label text-on-surface-variant tabular-nums">{temp}</Text>
     </Keycap>
   );
 }
