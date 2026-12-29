@@ -13,6 +13,9 @@
  */
 import { fromHex, toHex } from '@xpeng/protocol/src/bytes.ts';
 import { unpackV3Message } from '@xpeng/protocol/src/ble-v3-codec.ts';
+import { beginBleOperation, writeBleOperationFrame } from '@xpeng/protocol/src/ai-control-gate.ts';
+import type { BleOperationGrant } from '@xpeng/protocol/src/ai-control-gate.ts';
+import type { ControlAuthContext } from '@xpeng/protocol/src/ai-contracts';
 import type { V3Peripheral } from '@xpeng/protocol/src/ble-v3-types.ts';
 import type { V3LinkService } from '@xpeng/protocol/src/health-ranging-types.ts';
 import type {
@@ -40,6 +43,7 @@ export interface V3ConnectResult {
 export interface V3BleBridge {
   connectV3(opts: V3ConnectOptions): Promise<V3ConnectResult>;
   write(mac: string, hex: string): Promise<void>;
+  writeWithOrigin?(mac: string, hex: string, origin: string, allowance: string | null): Promise<void>;
   disconnect(mac: string): Promise<void>;
   dumpV3Topology(mac: string): Promise<GattTopology>;
   onData(cb: (mac: string, hex: string) => void): () => void;
@@ -115,12 +119,22 @@ export function frameFitsNegotiatedMtu(frameLength: number, negotiatedMtu: numbe
  * - `write` 先校验 hex 与 MTU（`negotiatedMtu - 3`），超限直接抛 `V3MtuTooSmallError`；
  * - `onData` 只派发当前 MAC 的下行 hex（native 事件已带 mac）。
  */
-export function createV3NativeTransport(bridge: V3BleBridge): V3TransportLike {
+export function createV3NativeTransport(bridge: V3BleBridge, auth?: ControlAuthContext): V3TransportLike {
   let currentMac = '';
   let currentMatched = false;
   let currentTopology: GattTopology | null = null;
   const listeners = new Set<(hex: string) => void>();
   let bridgeSub: (() => void) | null = null;
+
+  /** 每次 connect 的独立尝试：携带自己的 grant、取消标记与唯一序号。 */
+  interface V3Attempt {
+    readonly seq: number;
+    cancelled: boolean;
+    readonly grant: BleOperationGrant;
+    readonly mac: string;
+  }
+  let attemptSeq = 0;
+  let currentAttempt: V3Attempt | undefined;
 
   const ensureSubscribed = (): void => {
     if (bridgeSub) return;
@@ -130,20 +144,30 @@ export function createV3NativeTransport(bridge: V3BleBridge): V3TransportLike {
     });
   };
 
+  const unsubscribe = (): void => {
+    if (!bridgeSub) return;
+    const sub = bridgeSub;
+    bridgeSub = null;
+    try {
+      sub();
+    } catch {
+      // 解绑失败静默。
+    }
+  };
+
   const disconnect = async (): Promise<void> => {
+    // 取消并撤销任何在途/当前尝试：迟到的 connectV3 返回时不得再发布状态。
+    const attempt = currentAttempt;
+    currentAttempt = undefined;
+    if (attempt) {
+      attempt.cancelled = true;
+      attempt.grant.revoke();
+    }
     const mac = currentMac;
     currentMac = '';
     currentMatched = false;
     currentTopology = null;
-    if (bridgeSub) {
-      const sub = bridgeSub;
-      bridgeSub = null;
-      try {
-        sub();
-      } catch {
-        // 解绑失败静默。
-      }
-    }
+    unsubscribe();
     if (mac) {
       try {
         await bridge.disconnect(mac);
@@ -163,8 +187,36 @@ export function createV3NativeTransport(bridge: V3BleBridge): V3TransportLike {
     async connect(opts: V3ConnectOptions): Promise<void> {
       const mac = typeof opts.mac === 'string' ? opts.mac.trim().toUpperCase() : '';
       if (!mac) throw new Error('v3_invalid_mac');
-      if (currentMac && currentMac !== mac) await disconnect();
-      const result = await bridge.connectV3({ ...opts, mac });
+      if (currentAttempt || (currentMac && currentMac !== mac)) await disconnect();
+      // 操作级授权：agent 在此即被硬拒（ble-v3 属 forbidden 渠道），零建链/零写帧。
+      const grant = beginBleOperation({ channel: 'ble-v3', auth, commandId: 'ble-v3.connect' });
+      const attempt: V3Attempt = { seq: ++attemptSeq, cancelled: false, grant, mac };
+      currentAttempt = attempt;
+      let result: Awaited<ReturnType<typeof bridge.connectV3>>;
+      try {
+        result = await bridge.connectV3({ ...opts, mac });
+      } catch (error) {
+        // 建链失败：立即收回本尝试的 grant，仅当仍是当前时清空，不留悬空句柄。
+        attempt.grant.revoke();
+        if (currentAttempt === attempt) currentAttempt = undefined;
+        throw error;
+      }
+      // 迟到返回：期间已 disconnect 或被新尝试取代 → 不发布匹配/连接态，撤销 grant。
+      if (attempt.cancelled || currentAttempt !== attempt) {
+        attempt.grant.revoke();
+        if (currentAttempt === attempt) currentAttempt = undefined;
+        // 仅在没有针对同一 MAC 的更新 currentAttempt、且当前已发布连接不是本 MAC 时，
+        // 才清理这条迟到的原生连接；否则会误断刚成功的新连接（桥只按 MAC 断开，不区分尝试）。
+        const newerSameMac = currentAttempt !== undefined && currentAttempt.mac === attempt.mac;
+        if (!newerSameMac && currentMac !== attempt.mac) {
+          try {
+            await bridge.disconnect(attempt.mac);
+          } catch {
+            // 迟到清理失败不向上冒泡。
+          }
+        }
+        return;
+      }
       currentMac = mac;
       currentMatched = result.matched === true;
       currentTopology = normalizeTopology(result.topology);
@@ -178,7 +230,9 @@ export function createV3NativeTransport(bridge: V3BleBridge): V3TransportLike {
       const bytes = fromHex(hex);
       const mtu = currentTopology?.negotiatedMtu;
       if (!frameFitsNegotiatedMtu(bytes.length, mtu)) throw new V3MtuTooSmallError();
-      await bridge.write(currentMac, hex);
+      const attempt = currentAttempt;
+      if (!attempt || attempt.cancelled) throw new Error('v3_not_connected');
+      await writeBleOperationFrame(bridge, currentMac, hex, attempt.grant);
     },
     onData(cb: (hex: string) => void): () => void {
       listeners.add(cb);

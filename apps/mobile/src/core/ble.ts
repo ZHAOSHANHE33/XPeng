@@ -17,6 +17,9 @@ import { sessionStore } from './session';
 import { BlePreconditionError, connectPreparedBle, type BleConnectPermissions } from './ble-connect';
 import { blePrepareLogLine } from '@xpeng/protocol/src/diagnostic-log';
 import { diagLog, redactor, setDiagDetail, diagBleCapability, diagBleFallback, diagBleCommand } from './diag';
+import { beginBleOperation, writeBleOperationFrame } from '@xpeng/protocol/src/ai-control-gate';
+import type { BleOperationGrant } from '@xpeng/protocol/src/ai-control-gate';
+import type { ControlAuthContext } from '@xpeng/protocol/src/ai-contracts';
 import { native, nativeTimeoutScheduler, xpSetBleDiagnosticsVerbose } from './native';
 import { bleKeyEnabledKey, expRangingKey, parseExpEnabled } from './storage-keys';
 import { captureNativeBleTrace, recordRangingSummary } from './health-snapshot-store';
@@ -48,6 +51,8 @@ interface BleNative {
   ): Promise<void>;
   dumpServices(mac: string): Promise<Array<{ service: string; characteristics: Array<{ uuid: string; handle: number; properties: number }> }>>;
   write(mac: string, hex: string): Promise<void>;
+  /** AI agent 写帧的 origin 通道（可选：旧原生壳/旧 mock 无此方法）。 */
+  writeWithOrigin?(mac: string, hex: string, origin: string, allowance: string | null): Promise<void>;
   disconnect(mac: string): Promise<void>;
   startKeepAlive(text: string): Promise<void>;
   updateKeepAlive(text: string): Promise<void>;
@@ -87,14 +92,20 @@ const wifiBridge = NativeModules.XpengWifiLocation as WifiLocationNative;
 class NativeBleTransport implements BleTransport {
   private mac = '';
   private emitter = new NativeEventEmitter(NativeModules.XpengBle);
+  /** 本次 BLE 操作的操作级授权句柄；未设置时按 human 直写（旧路径零回归）。 */
+  private grant?: BleOperationGrant;
   /** 累计发出的写帧数；executeV2 用它判断「本次操作是否一帧都没发出去」。 */
   writesSent = 0;
+  setGrant(grant: BleOperationGrant | undefined) { this.grant = grant; }
   async connect(mac: string) {
     this.mac = mac.toUpperCase();
     await connectPreparedBle(bridge, mac);
   }
   write(data: Uint8Array) {
     this.writesSent += 1;
+    // 有操作级 grant 时统一走其帧出口（human 直写，agent 需有效 grant + 帧级一次性标记）。
+    const grant = this.grant;
+    if (grant) return writeBleOperationFrame(bridge, this.mac, toHex(data), grant);
     return bridge.write(this.mac, toHex(data));
   }
   disconnect() { return bridge.disconnect(this.mac); }
@@ -114,6 +125,19 @@ class NativeBleTransport implements BleTransport {
   }
 }
 
+/**
+ * 二代（BLE V2）单次操作的最大写帧预算。
+ *
+ * 推导依据（见 `packages/protocol/src/ble-session.ts` 的 `handshake` / `execute`）：
+ * - 三段握手各写 1 帧：appN(`0xef/1/4`) + auth1(`0xef/1/16`) + tbox(`0xed/0x11`) = 3 帧；
+ * - 命令帧 1 帧（`expectCommandAck===false` 的 RPA 激活是 fire-and-forget 直写，同样 1 帧）；
+ * - 合计 4 帧为协议必要帧。
+ * 预留同等数量（4 帧）用于链路层重写/平台重试等有限抖动，得到 8 帧硬上限。
+ * 一旦超过即说明出现协议外的异常复发，授权闸门必须硬停，**绝不以 0 表示无限放行**。
+ * 这是操作级上限，不改变单帧“一次性标记”的原生契约。
+ */
+export const BLE_V2_MAX_FRAMES_PER_OPERATION = 8;
+
 export interface BleV2CommandOptions {
   vin: string;
   mac: string;
@@ -123,6 +147,12 @@ export interface BleV2CommandOptions {
   timeoutMs?: number;
   /** Wait for the car's 0x0070 control ACK. RPA activation (0x03) has none, so it passes false. */
   expectCommandAck?: boolean;
+  /** 控制来源：缺省 human（零行为回归）；agent 时写帧经 writeWithOrigin。 */
+  auth?: ControlAuthContext;
+  /** 稳定命令 id（agent 必填，用于风险分级与凭证强绑定；human 忽略）。 */
+  commandId?: string;
+  /** 命令参数（agent 时参与 canonicalArgsHash 绑定）。 */
+  args?: Record<string, unknown>;
 }
 
 /**
@@ -507,9 +537,20 @@ async function executeV2(options: BleV2CommandOptions) {
   const account = activeAccount();
   if (operationActive) throw new Error('BLE operation already running');
   validateV2Command(options.commandCode, options.messageId);
+  // 操作级 BLE 授权：agent 在启动前一次性核验（forbidden 硬拒 / 敏感动作消费凭证）；
+  // human 返回无状态直通句柄。失败在这里抛出，此时尚未建链/发帧。
+  const grant = beginBleOperation({
+    channel: 'ble-v2',
+    auth: options.auth,
+    commandId: options.commandId,
+    vin: options.vin,
+    args: options.args,
+    maxFrames: BLE_V2_MAX_FRAMES_PER_OPERATION,
+  });
   operationError = undefined;
   operationStage = undefined;
   operationActive = true;
+  transport.setGrant(grant);
   const controller = new AbortController();
   operationAbort = controller;
   const generation = accountGeneration;
@@ -554,6 +595,8 @@ async function executeV2(options: BleV2CommandOptions) {
     publishState();
     throw error;
   } finally {
+    transport.setGrant(undefined);
+    grant.finish();
     operationAbort = undefined;
     operationActive = false;
     // 体检快照：动作收尾（成功/失败都算）拉一次原生 BLE 明细环（gatt/auth/msgid）。
@@ -886,7 +929,7 @@ async function vehicleInBleRange(mac: string): Promise<boolean> {
  * 只对**临时建连**的场景做这个判断：常驻连接已连着时（`link.connected`）说明
  * 车就在旁边，没必要多扫一轮。
  */
-async function executePreparedV2(vin: string, commandCode: number, expectCommandAck = true) {
+async function executePreparedV2(vin: string, commandCode: number, expectCommandAck = true, auth?: ControlAuthContext, commandId?: string) {
   if (rangingCollectorOnly) throw new Error('ranging-collector: no command');
   const startedAt = Date.now();
   const context = contexts.get(activeAccount(), vin);
@@ -907,7 +950,7 @@ async function executePreparedV2(vin: string, commandCode: number, expectCommand
     diagBleFallback({ reason: 'outOfRange', elapsedMs: Date.now() - startedAt });
     throw new BleOutOfRangeError('车辆不在蓝牙范围内');
   }
-  const ack = await executeV2({ ...context, commandCode, expectCommandAck });
+  const ack = await executeV2({ ...context, commandCode, expectCommandAck, auth, commandId });
   // 车端回了非 200 且非 163（163 = 已动作但语义未定）：落一条 ack 回退诊断。
   if (ack.code !== 200 && ack.code !== 163) {
     diagBleFallback({ reason: 'ack', elapsedMs: Date.now() - startedAt });
