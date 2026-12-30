@@ -15,6 +15,19 @@ export interface PassiveAccount extends MqttAccount {
 
 let enabled = false;
 let current: PassiveAccount | null = null;
+const vinListeners = new Set<(vin: string) => void>();
+
+/** 桥未带出 vin 时，从第一条 st=19 下行帧自动发现并回填。 */
+export function onPassiveVin(cb: (vin: string) => void): () => void {
+  vinListeners.add(cb);
+  return () => vinListeners.delete(cb);
+}
+
+export function setPassiveVin(vin: string): void {
+  if (!current || !vin || current.vin === vin) return;
+  current = { ...current, vin };
+  for (const cb of vinListeners) cb(vin);
+}
 
 export function isPassiveMode(): boolean {
   return enabled;

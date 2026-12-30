@@ -22,7 +22,7 @@ import {
 import { bleLink, effectiveBleEnabled, setBleKeyEnabled, setRangingCollectorEnabled, type BleV2UiState } from './src/core/ble';
 import { sessionStore, type SessionState } from './src/core/session';
 import { themeVars, useFontMode, useThemeMode } from './src/core/theme';
-import { isPassiveMode, readPassiveAccount } from './src/core/passive-account';
+import { isPassiveMode, onPassiveVin, readPassiveAccount } from './src/core/passive-account';
 import { useUpdater, REPO, type UpdateState } from './src/core/update';
 import type { ReleasesWindow } from './src/core/changelog-types';
 import {
@@ -1166,6 +1166,15 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
       if (vehicleLoadUid.current === uid) vehicleLoadUid.current = null;
     }
   }, [switchToVehicle]);
+
+  // 旁听模式下桥若未带出 vin，第一条 st=19 到达后会自动回填并触发选车。
+  useEffect(() => {
+    if (!isPassiveMode()) return;
+    return onPassiveVin(() => {
+      const s = sessionStore.current;
+      if (s.kind === 'active') void loadVehicleAndConnect(s.session.uid);
+    });
+  }, [loadVehicleAndConnect]);
 
   /** 弹层是从哪打开的：只影响日志里的来源字段，不影响切车流程。 */
   const pickerSourceRef = useRef<SwitchSource>('topbar');

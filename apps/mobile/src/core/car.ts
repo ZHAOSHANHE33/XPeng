@@ -15,7 +15,7 @@ import {
 } from '@xpeng/protocol/src/mqtt';
 import { COMMANDS, READ_STATUS, type CommandDef } from '@xpeng/protocol/src/commands';
 import type { MqttAccount, VehicleStatus } from '@xpeng/protocol/src/vehicles';
-import { isPassiveMode, readPassiveAccount } from './passive-account';
+import { isPassiveMode, readPassiveAccount, setPassiveVin } from './passive-account';
 import {
   acceptPushVerdict,
   IPUSH_WINDOW_MS,
@@ -619,6 +619,11 @@ class CarLink {
     // 走同一批主题。只按 `msg_ref` 配对、按内容合并，会把另一辆车的增量状态写进当前
     // 车的界面（用户看到 B 车窗户开着，操作的却是 A 车）。这里逐条判定并留痕：
     // 「为什么没更新」必须能在日志里查到，否则只剩猜。
+    // 旁听模式且桥未带出 vin 时，用第一条下行帧的 vin 自举，随后由 App 侧建只读车辆。
+    if (isPassiveMode() && !this.runtime.vin && typeof msg?.vin === 'string' && msg.vin.length >= 17) {
+      this.runtime.vin = msg.vin;
+      setPassiveVin(msg.vin);
+    }
     const vinDecision = decideDownlinkVin(msg?.vin, this.runtime.vin);
     diagLog(
       downlinkLogLine(redactor, {

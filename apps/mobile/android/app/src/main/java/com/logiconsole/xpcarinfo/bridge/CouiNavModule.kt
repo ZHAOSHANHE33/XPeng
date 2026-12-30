@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -18,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
@@ -79,11 +81,14 @@ class CouiNavModule(private val ctx: ReactApplicationContext) :
             setContent { CouiFloatingBar() }
         }
         composedView = view
+        // 固定高度 112dp 并贴底：不能 WRAP_CONTENT，否则 COUI 的 fillMaxSize 背景源
+        // 会撑满整屏把 RN 正文盖住，底栏也会跑到屏幕顶部。
+        val heightPx = (112 * activity.resources.displayMetrics.density).toInt()
         decor.addView(
             view,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
+                heightPx,
                 Gravity.BOTTOM,
             ),
         )
@@ -127,12 +132,13 @@ class CouiNavModule(private val ctx: ReactApplicationContext) :
                 CouiNavigationItem("状态", CouiIcons.Filled.Battery),
                 CouiNavigationItem("设置", CouiIcons.Filled.SettingDetail),
             )
-            Box(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+            Box(Modifier.fillMaxWidth().height(112.dp)) {
                 // 背景源是兄弟节点：NavigationBar 位于录制节点之外，采样近似页面底色。
                 Box(Modifier.fillMaxSize().couiBackdrop(backdrop).background(bg))
                 val renderer = remember { runCatching { CouiFloatingRenderer() }.getOrNull() }
                 if (renderer != null) {
                     NavigationBar(
+                        modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter),
                         backdrop = backdrop,
                         renderer = renderer,
                         items = items,
