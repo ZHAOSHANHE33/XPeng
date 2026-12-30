@@ -2,7 +2,7 @@ name: release
 
 # 打 tag 触发：v0.2.0 → versionName 0.2.0，产物挂到同名 Release 上。
 # 应用内更新（apps/mobile/src/core/update.ts）拉的就是这个 Release 的 assets，
-# 两边靠文件名约定对接：xpcarinfo-<version>-<abi>.apk 与 xpcarinfo-<version>-universal.apk。
+# 两边靠文件名约定对接：xpcarinfo-<version>-arm64-v8a.apk（仅 arm64）。
 on:
   push:
     tags:

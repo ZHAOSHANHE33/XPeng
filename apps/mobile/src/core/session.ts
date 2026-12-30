@@ -121,6 +121,30 @@ class SessionStore {
     xpLog('adopt', 'demo session injected');
   }
 
+  /**
+   * 旁听模式：注入一个不带 token、不落盘、不续期的只读会话。
+   *
+   * 仅用于让现有 UI 的 `session.kind === 'active'` 守卫通过；所有 HTTP 业务请求
+   * 在旁听模式下都会被跳过，MQTT 凭据改由 `passive-account.ts` 从 LSPosed 桥读取。
+   */
+  adoptPassiveSession(uid: number): void {
+    this.stopTimer();
+    const now = Date.now();
+    this.set({
+      kind: 'active',
+      session: {
+        accessToken: '',
+        refreshToken: '',
+        uid,
+        issuedAt: now,
+        expiresAt: now + 86_400_000,
+        refreshExpiresAt: now + 86_400_000,
+      },
+      lastRefreshAt: now,
+    });
+    xpLog('adopt', `passive read-only session uid=${uid}`);
+  }
+
   async logout(): Promise<void> {
     this.stopTimer();
     await native.storageRemove(StorageKey.session);
@@ -150,6 +174,8 @@ class SessionStore {
   ): Promise<T> {
     const s = this.state;
     if (s.kind !== 'active') throw new Error('未登录');
+    // 旁听模式无 HTTP token：一律不发业务请求，避免空 token 签名污染服务端会话。
+    if (!s.session.accessToken) throw new Error('旁听模式只读');
     try {
       const r = await this.api.call(path, {
         deviceId: this.deviceIdValue,

@@ -60,6 +60,8 @@ const Native = NativeModules.XpengNet as {
   log(level: 'i' | 'w' | 'e', tag: string, message: string): void;
   /** 让桌面组件重画；返回一共重画了几个组件实例。 */
   refreshWidgets(): Promise<number>;
+  /** 旁听模式：读 LSPosed 桥导出的官方 App MQTT 凭据 JSON；未安装/未就绪时为 null。 */
+  readSharedMqttAccount?(): Promise<string | null>;
 };
 
 /** 真机自测用：统一 TAG，绝不传 token / 信封 / 请求体原文。 */

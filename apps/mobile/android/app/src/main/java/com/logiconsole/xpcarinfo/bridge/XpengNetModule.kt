@@ -2,6 +2,7 @@ package com.logiconsole.xpcarinfo.bridge
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.Uri
 import android.net.Network
 import android.util.Log
 import com.facebook.react.bridge.Arguments
@@ -405,6 +406,25 @@ class XpengNetModule(private val ctx: ReactApplicationContext) :
             promise.resolve(count)
         } catch (e: Throwable) {
             promise.reject("E_WIDGET", e.message ?: e.javaClass.simpleName, e)
+        }
+    }
+
+    /**
+     * 旁听模式：从 LSPosed 模块 `XPengLsposedBridge` 的 ContentProvider 读取官方 App
+     * 当前正在使用的 MQTT 凭据 JSON。读不到返回 null，JS 侧回落到正常登录流程。
+     * 不调用 createMqttAccount，不会挤掉官方 App。
+     */
+    @ReactMethod
+    fun readSharedMqttAccount(promise: Promise) {
+        io.execute {
+            try {
+                val uri = Uri.parse("content://com.zhaoshanhe.xpeng.mqttbridge.provider")
+                val res = ctx.contentResolver.call(uri, "get", null, null)
+                promise.resolve(res?.getString("json"))
+            } catch (e: Exception) {
+                XpengLog.log("mqtt", "readSharedMqttAccount failed: ${e.javaClass.simpleName}")
+                promise.resolve(null)
+            }
         }
     }
 

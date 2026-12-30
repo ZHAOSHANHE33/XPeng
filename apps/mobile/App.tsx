@@ -22,6 +22,7 @@ import {
 import { bleLink, effectiveBleEnabled, setBleKeyEnabled, setRangingCollectorEnabled, type BleV2UiState } from './src/core/ble';
 import { sessionStore, type SessionState } from './src/core/session';
 import { themeVars, useFontMode, useThemeMode } from './src/core/theme';
+import { isPassiveMode, readPassiveAccount } from './src/core/passive-account';
 import { useUpdater, REPO, type UpdateState } from './src/core/update';
 import type { ReleasesWindow } from './src/core/changelog-types';
 import {
@@ -546,7 +547,14 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
           sessionStore.init().catch(() => {});
         });
     } else {
-      sessionStore.init().catch(() => {});
+      // 旁听模式：只有 LSPosed 桥已导出官方 App 凭据时才走只读链路，
+      // 不调用 sessionStore.init()，避免旧本地会话 refresh 挤掉官方 App。
+      void readPassiveAccount()
+        .then((acc) => {
+          if (acc) sessionStore.adoptPassiveSession(acc.uid);
+          else sessionStore.init().catch(() => {});
+        })
+        .catch(() => sessionStore.init().catch(() => {}));
     }
     return unsub;
   }, []);
@@ -1019,7 +1027,7 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
     // unsupported 车型异步补一次云端钥匙元数据概况（只读白名单、节流、静默不阻断）。
     setActiveVehicle(next.vin);
     if (previousVin && previousVin !== next.vin) resetV3Materials('vehicle_change');
-    if (bleTier(next.vehicleTypeCode) === 'unsupported') {
+    if (!isPassiveMode() && bleTier(next.vehicleTypeCode) === 'unsupported') {
       void probeUnsupportedKeyMeta(next.vin, next.vehicleTypeCode, (p, b) => sessionStore.call(p, b)).catch(
         () => {},
       );
@@ -1097,6 +1105,33 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
 
   const loadVehicleAndConnect = useCallback(async (uid: number): Promise<void> => {
     if (demo?.isDemoActive()) return;
+    // 旁听模式：跳过 myVehicles（无 AT），用桥导出的 vin 构造一个全功能关闭的只读车辆。
+    if (isPassiveMode()) {
+      const acc = await readPassiveAccount();
+      const vin = acc?.vin;
+      if (!vin) return;
+      const passiveVehicle: Vehicle = {
+        vin,
+        plateNo: '',
+        vehicleTypeCode: '',
+        vehicleTypeName: '旁听车辆',
+        totalMileage: 0,
+        relationType: 4,
+        vehicleAppearance: {
+          vehicleColorCode: '',
+          vehicleColorName: '',
+          pictureLeft: null,
+          topViewUrl: null,
+          diagramVersion: 0,
+        },
+        ownerInfo: null,
+        permissions: { remoteControl: { isPermanent: false, expireTime: null } },
+        equipment: { camera360: false },
+        function: {},
+      };
+      await switchToVehicle(passiveVehicle, uid, 'init', [passiveVehicle]);
+      return;
+    }
     if (vehicleRef.current && vehicleOwnerUid.current === uid) return;
     // 同一账号已有拉取在途：网络/前台/token 多个触发源同时到达时不重复请求。
     if (vehicleLoadUid.current === uid) return;

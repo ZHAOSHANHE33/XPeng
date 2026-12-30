@@ -15,6 +15,7 @@ import {
 } from '@xpeng/protocol/src/mqtt';
 import { COMMANDS, READ_STATUS, type CommandDef } from '@xpeng/protocol/src/commands';
 import type { MqttAccount, VehicleStatus } from '@xpeng/protocol/src/vehicles';
+import { isPassiveMode, readPassiveAccount } from './passive-account';
 import {
   acceptPushVerdict,
   IPUSH_WINDOW_MS,
@@ -263,10 +264,19 @@ class CarLink {
     for (const u of this.unsubs) u();
     this.unsubs = [];
     try {
-      const account = await sessionStore.call<MqttAccount>(
-        '/biz/v5/mqtt/createMqttAccount/app',
-        {},
-      );
+      // 旁听模式直接复用 LSPosed 桥导出的官方 App 凭据；绝不调 createMqttAccount
+      // （该接口每次都会作废旧凭据、把官方 App 挤下线）。
+      const account = isPassiveMode()
+        ? await readPassiveAccount()
+        : await sessionStore.call<MqttAccount>(
+            '/biz/v5/mqtt/createMqttAccount/app',
+            {},
+          );
+      if (!account) {
+        this.setState('offline', isPassiveMode() ? '等待官方 App 凭据' : '凭据获取失败');
+        this.scheduleBackoffReconnect('refused');
+        return;
+      }
       // 取凭据期间可能已经切车/登出：这一次连接的凭据属于上一辆车，丢掉。
       if (gen !== this.runtime.generation) return;
       this.account = account;
@@ -297,7 +307,7 @@ class CarLink {
         CONNECTION_ID,
         host,
         Number(portText || 8883),
-        `${account.clientId}:2.0:V5.19.0:com.xpengmobile`,
+        `${account.clientId}:2.0:V5.19.0:${isPassiveMode() ? 'com.logiconsole.xpcarinfo:passive' : 'com.xpengmobile'}`,
         account.username,
         account.password,
         topics,
@@ -477,6 +487,9 @@ class CarLink {
       } catch (error) {
         return { msgId: '', ok: false, error: error instanceof Error ? error.message : String(error) };
       }
+    }
+    if (isPassiveMode()) {
+      return { msgId: '', ok: false, error: '旁听模式为只读，车控请使用官方 App' };
     }
     if (this.state !== 'online') {
       return { msgId: '', ok: false, error: '连接未就绪' };
