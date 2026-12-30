@@ -9,8 +9,8 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -129,7 +129,7 @@ class CouiNavModule(private val ctx: ReactApplicationContext) :
             )
             Box(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
                 // 背景源是兄弟节点：NavigationBar 位于录制节点之外，采样近似页面底色。
-                Box(Modifier.matchParentSize().couiBackdrop(backdrop).background(bg))
+                Box(Modifier.fillMaxSize().couiBackdrop(backdrop).background(bg))
                 val renderer = remember { runCatching { CouiFloatingRenderer() }.getOrNull() }
                 if (renderer != null) {
                     NavigationBar(
