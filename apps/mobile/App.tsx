@@ -1440,18 +1440,26 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
         void native.refreshWidgets().catch(() => 0);
         // 旁听凭据可能刚由 LSPosed 桥捕获并通过广播写入本地缓存：
         // 回前台补读一次，命中则自动切入只读旁听（无需用户手动重开 App）。
-        if (!isPassiveMode()) {
-          void readPassiveAccount()
-            .then((acc) => {
-              if (!acc) return;
-              const cur = sessionStore.current;
-              sessionStore.adoptPassiveSession(acc.uid);
-              if (cur.kind === 'active' && cur.session.uid === acc.uid) {
-                void loadVehicleAndConnect(acc.uid);
-              }
-            })
-            .catch(() => {});
-        }
+        // 已在旁听模式时也补读一次：若桥后来才带出 VIN（Paho 兜底先到、车辆列表后到），
+        // 回到前台即可自动完成选车，不必重开 App。
+        void (async () => {
+          const wasPassive = isPassiveMode();
+          const acc = await readPassiveAccount().catch(() => null);
+          if (!acc) return;
+          const cur = sessionStore.current;
+          if (!wasPassive) {
+            sessionStore.adoptPassiveSession(acc.uid);
+            if (cur.kind === 'active' && cur.session.uid === acc.uid) {
+              void loadVehicleAndConnect(acc.uid);
+            }
+            return;
+          }
+          if (acc.vin && vehicleRef.current?.vin !== acc.vin) {
+            if (cur.kind === 'active' && cur.session.uid === acc.uid) {
+              void loadVehicleAndConnect(acc.uid);
+            }
+          }
+        })();
       }
     });
     return () => sub.remove();

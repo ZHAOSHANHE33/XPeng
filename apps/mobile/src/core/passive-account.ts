@@ -57,6 +57,9 @@ export async function readPassiveAccount(): Promise<PassiveAccount | null> {
     if (!clientId.startsWith('xmart:app:') || !password || !Number.isFinite(uid) || uid <= 0) {
       return null;
     }
+    // 桥的广播缓存可能不带 vin（例如只从 Paho 拿到账号）；若 MQTT 下行帧已自举出 vin，
+    // 重新读取缓存时不能用空 vin 覆盖内存里的自举结果。
+    const cachedVin = current && current.clientId === clientId ? current.vin : '';
     const acc: PassiveAccount = {
       clientId,
       username,
@@ -64,7 +67,7 @@ export async function readPassiveAccount(): Promise<PassiveAccount | null> {
       serverSsl,
       expireTime: typeof obj.expireTime === 'number' ? obj.expireTime : 0,
       uid,
-      vin: typeof obj.vin === 'string' ? obj.vin : '',
+      vin: typeof obj.vin === 'string' && obj.vin ? obj.vin : cachedVin,
     };
     enabled = true;
     current = acc;
