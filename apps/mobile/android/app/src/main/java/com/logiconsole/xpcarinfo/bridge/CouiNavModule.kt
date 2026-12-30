@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
@@ -190,8 +191,22 @@ class CouiNavModule(private val ctx: ReactApplicationContext) :
                 }
                 if (renderer != null) {
                     // 背景源是兄弟节点：NavigationBar 位于录制节点之外，采样近似页面底色。
-                    // 仅在渲染器可用时铺底色：不可用时不铺，避免挡住 RN 回退底栏。
-                    Box(Modifier.fillMaxSize().couiBackdrop(backdrop).background(bg))
+                    // 只能用「向上淡出」的渐变，不能满铺实心底色——实心会把整条 112dp 盖成
+                    // 米白块，把下面滚动的卡片（胎压等）硬生生遮住，看起来也不悬浮。
+                    // 仅在渲染器可用时铺，避免挡住 RN 回退底栏。
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .couiBackdrop(backdrop)
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to Color.Transparent,
+                                    0.45f to bg.copy(alpha = 0.28f),
+                                    0.75f to bg.copy(alpha = 0.62f),
+                                    1f to bg.copy(alpha = 0.92f),
+                                ),
+                            ),
+                    )
                     NavigationBar(
                         modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter),
                         backdrop = backdrop,
