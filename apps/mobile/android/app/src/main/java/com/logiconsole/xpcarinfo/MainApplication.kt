@@ -8,6 +8,7 @@ import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
 import com.logiconsole.xpcarinfo.bridge.XpengLog
 import com.logiconsole.xpcarinfo.bridge.XpengNetPackage
+import com.logiconsole.xpcarinfo.widgets.ChargingLiveUpdateObserver
 
 class MainApplication : Application(), ReactApplication {
 
@@ -25,6 +26,8 @@ class MainApplication : Application(), ReactApplication {
     super.onCreate()
     // 日志必须先于一切初始化：进程一启动就要有落盘能力，否则最关键的启动阶段全丢。
     XpengLog.init(this)
+    // 充电进度 Live Updates：监听 JS 落盘的 widget.snapshot，无需改 JS / 协议层。
+    ChargingLiveUpdateObserver.start(this)
     loadReactNative(this)
   }
 }

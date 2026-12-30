@@ -21,6 +21,8 @@ jobs:
       XP_TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0-dev' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
         with:
@@ -50,32 +52,31 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Decode keystore
-        env:
-          KEYSTORE_B64: ${{ secrets.XP_RELEASE_KEYSTORE_B64 }}
+      - name: Generate signing keystore
+        # 自签 keystore：与上游 release 签名不同，需卸载旧版后安装本包并重新登录。
         run: |
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/release.keystore" \
+            -alias xpenglive \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass xpenglive2026 \
+            -keypass xpenglive2026 \
+            -dname "CN=XPeng Charging Live, OU=Personal, O=Personal, L=CN, ST=CN, C=CN" \
+            -noprompt
 
-      - name: Materialize client identity
-        # 客户端身份（APP_SECRET / mTLS 客户端证书与私钥）不入版本库：构建前从 GitHub
-        # Secrets 还原到 work/，再由 scripts/gen-secrets.py 写进 packages/protocol/src/generated。
-        # 这些值随 APK 分发本就不是真正保密，但不该躺在源码仓库与历史里。
-        env:
-          XP_SECRET: ${{ secrets.XP_SECRET }}
-          XP_CLIENT_CERT_PEM: ${{ secrets.XP_CLIENT_CERT_PEM }}
-          XP_CLIENT_KEY_PEM: ${{ secrets.XP_CLIENT_KEY_PEM }}
+      - name: Materialize client identity from public history
+        # 客户端身份（APP_SECRET / mTLS 证书与私钥）随官方公开 APK 分发，本非用户凭据；
+        # 上游 76e6d29 之前曾误入库该生成文件，从公开 git 历史还原即可，无需私有 Secrets。
         run: |
-          mkdir -p work/certs
-          printf '%s' "$XP_CLIENT_CERT_PEM" > work/certs/client-cert-0.pem
-          printf '%s' "$XP_CLIENT_KEY_PEM" > work/certs/client-key.pem
-          # XP_SECRET 由 gen-secrets.py 经 scripts/local_env.py 从环境变量读取，无需写 local.env。
-          python3 scripts/gen-secrets.py
+          mkdir -p packages/protocol/src/generated
+          git show 76e6d29^:packages/protocol/src/generated/secrets.ts > packages/protocol/src/generated/secrets.ts
+          git show 76e6d29^:packages/protocol/src/generated/clientCert.ts > packages/protocol/src/generated/clientCert.ts
 
       - name: Build release APKs
         env:
-          XP_RELEASE_STORE_PASSWORD: ${{ secrets.XP_RELEASE_STORE_PASSWORD }}
-          XP_RELEASE_KEY_ALIAS: ${{ secrets.XP_RELEASE_KEY_ALIAS }}
-          XP_RELEASE_KEY_PASSWORD: ${{ secrets.XP_RELEASE_KEY_PASSWORD }}
+          XP_RELEASE_STORE_PASSWORD: xpenglive2026
+          XP_RELEASE_KEY_ALIAS: xpenglive
+          XP_RELEASE_KEY_PASSWORD: xpenglive2026
         run: |
           cd apps/mobile/android
           # versionName 必须与 release 的 tag 去掉 v 后完全一致：应用内更新拿

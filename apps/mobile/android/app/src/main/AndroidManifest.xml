@@ -26,6 +26,8 @@
          location 类型，系统才允许在后台读位置（Android 10 起强制）。 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 充电进度 Live Updates / ColorOS 流体云：Android 16 非运行时权限，无需弹窗申请 -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- 组件点击后的无界面下发：普通 startService 被系统拒绝时退到 shortService 前台服务
          （Android 14 起前台服务必须声明类型，shortService 上限 3 分钟，够一次下发+回读）。 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE" />
