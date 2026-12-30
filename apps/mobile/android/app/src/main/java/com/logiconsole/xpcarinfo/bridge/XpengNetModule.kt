@@ -445,51 +445,54 @@ class XpengNetModule(private val ctx: ReactApplicationContext) :
         }
     }
 
+    private fun credentialVin(json: String): String = try {
+        val v = org.json.JSONObject(json).optString("vin", "")
+        if (v.length >= 17) v else ""
+    } catch (e: Throwable) {
+        ""
+    }
+
     private fun readSharedMqttAccountSync(): String? {
-        // 1. 广播缓存（最优先：不依赖任何跨进程通道）
+        val candidates = ArrayList<String>()
+        // 0. 广播缓存（不依赖任何跨进程通道、也无需存储权限）
         try {
             val cached = ctx.getSharedPreferences("xpeng", 0).getString("passive.credential.v1", null)
-            if (usableCredential(cached)) {
-                XpengLog.log("mqtt", "readSharedMqttAccount source=cache")
-                return cached
+            if (cached != null && usableCredential(cached)) {
+                val vin = credentialVin(cached)
+                XpengLog.log("mqtt", "readSharedMqttAccount source=cache vin=${vin.isNotEmpty()}")
+                if (vin.isNotEmpty()) return cached
+                candidates.add(cached)
             }
         } catch (e: Exception) {
             XpengLog.log("mqtt", "read cache failed: ${e.javaClass.simpleName}")
         }
-        // 2. Download 直读
+        // 1. Download 直读（需要所有文件访问权限；绕开 MediaStore 跨包隔离）
         try {
             val dir = android.os.Environment.getExternalStoragePublicDirectory(
                 android.os.Environment.DIRECTORY_DOWNLOADS,
             )
+            val names = ArrayList<java.io.File>()
             for (name in listOf("xpeng-mqtt-owner.json", "mqtt-owner.json")) {
                 val f = java.io.File(dir, name)
-                if (f.canRead()) {
-                    val text = f.readText(Charsets.UTF_8)
-                    if (usableCredential(text)) {
-                        XpengLog.log("mqtt", "readSharedMqttAccount source=file")
-                        return text
-                    }
-                }
+                if (f.canRead()) names.add(f)
             }
-            val candidates = dir.listFiles { f ->
+            dir.listFiles { f ->
                 f.isFile && f.name.endsWith(".json") &&
                     (f.name.startsWith("xpeng-mqtt-owner") || f.name.startsWith("mqtt-owner"))
+            }?.sortedByDescending { it.lastModified() }?.forEach { f ->
+                if (names.none { it.absolutePath == f.absolutePath }) names.add(f)
             }
-            if (candidates != null) {
-                val sorted = candidates.sortedByDescending { it.lastModified() }
-                for (f in sorted) {
-                    if (!f.canRead()) continue
-                    val text = f.readText(Charsets.UTF_8)
-                    if (usableCredential(text)) {
-                        XpengLog.log("mqtt", "readSharedMqttAccount source=file-latest")
-                        return text
-                    }
-                }
+            for (f in names) {
+                val text = runCatching { f.readText(Charsets.UTF_8) }.getOrNull() ?: continue
+                if (!usableCredential(text)) continue
+                XpengLog.log("mqtt", "readSharedMqttAccount source=file name=${f.name} vin=${credentialVin(text).isNotEmpty()}")
+                if (credentialVin(text).isNotEmpty()) return text
+                candidates.add(text)
             }
         } catch (e: Exception) {
             XpengLog.log("mqtt", "read file failed: ${e.javaClass.simpleName}")
         }
-        // 3. MediaStore 查询
+        // 2. MediaStore 查询（旧通道兜底）
         try {
             val col = MediaStore.Downloads.EXTERNAL_CONTENT_URI
             for (name in listOf("xpeng-mqtt-owner.json", "mqtt-owner.json")) {
@@ -509,26 +512,32 @@ class XpengNetModule(private val ctx: ReactApplicationContext) :
                         }
                     }
                 }
-                if (usableCredential(text)) {
-                    XpengLog.log("mqtt", "readSharedMqttAccount source=mediastore")
-                    return text
+                if (text != null && usableCredential(text)) {
+                    val vin = credentialVin(text)
+                    XpengLog.log("mqtt", "readSharedMqttAccount source=mediastore vin=${vin.isNotEmpty()}")
+                    if (vin.isNotEmpty()) return text
+                    candidates.add(text)
                 }
             }
         } catch (e: Exception) {
             XpengLog.log("mqtt", "read Download failed: ${e.javaClass.simpleName}")
         }
-        // 4. 模块 ContentProvider
+        // 3. 模块 ContentProvider（小鹏友常被 ColorOS 拦截，仅兜底）
         try {
             val uri = Uri.parse("content://com.zhaoshanhe.xpeng.mqttbridge.provider")
             val fromProvider = ctx.contentResolver.call(uri, "get", null, null)?.getString("json")
-            if (usableCredential(fromProvider)) {
-                XpengLog.log("mqtt", "readSharedMqttAccount source=provider")
-                return fromProvider
+            if (fromProvider != null && usableCredential(fromProvider)) {
+                val vin = credentialVin(fromProvider)
+                XpengLog.log("mqtt", "readSharedMqttAccount source=provider vin=${vin.isNotEmpty()}")
+                if (vin.isNotEmpty()) return fromProvider
+                candidates.add(fromProvider)
             }
         } catch (e: Exception) {
             XpengLog.log("mqtt", "read provider failed: ${e.javaClass.simpleName}")
         }
-        return null
+        val fallback = candidates.firstOrNull()
+        XpengLog.log("mqtt", "readSharedMqttAccount fallback no-vin=${fallback != null}")
+        return fallback
     }
 
     /** console.* 的 TAG 由 RN 固定为 ReactNativeJS、混着框架日志；这里改用业务 TAG 便于一条 filterspec 收全。 */

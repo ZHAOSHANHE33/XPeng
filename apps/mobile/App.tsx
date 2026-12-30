@@ -5,7 +5,7 @@
  * 切换即可，省掉一整套导航容器。快捷指令配置存在原生 SharedPreferences 里。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Linking, Share, StatusBar, Text, View } from 'react-native';
+import { AppState, Linking, Pressable, Share, StatusBar, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { UserProfile, Vehicle, VehicleStatus } from '@xpeng/protocol/src/vehicles';
 import { vehicleModelLabel } from '@xpeng/protocol/src/vehicle-model';
@@ -22,7 +22,7 @@ import {
 import { bleLink, effectiveBleEnabled, setBleKeyEnabled, setRangingCollectorEnabled, type BleV2UiState } from './src/core/ble';
 import { sessionStore, type SessionState } from './src/core/session';
 import { themeVars, useFontMode, useThemeMode } from './src/core/theme';
-import { isPassiveMode, onPassiveVin, readPassiveAccount } from './src/core/passive-account';
+import { applyManualVin, isPassiveMode, normalizeVin, onPassiveVin, readPassiveAccount } from './src/core/passive-account';
 import { useUpdater, REPO, type UpdateState } from './src/core/update';
 import type { ReleasesWindow } from './src/core/changelog-types';
 import {
@@ -427,6 +427,8 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
   });
   /** 一次性提示（导出位置、清空结果）；与 `unsupported` 分开，措辞才不会被套上「暂不可用」。 */
   const [notice, setNotice] = useState<string | null>(null);
+  const [manualVinInput, setManualVinInput] = useState('');
+  const [manualVinError, setManualVinError] = useState<string | null>(null);
   /** 远程启动窗口视图（App 是唯一订阅点，向车控页与车身控制 Sheet 透传同一份数据）。 */
   const remoteStart = useRemoteStartWindow();
   /** 远程启动的 App 级反馈（窗口结束/到期、下发失败/协议未开通）。 */
@@ -1186,6 +1188,43 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
       if (s.kind === 'active') void loadVehicleAndConnect(s.session.uid);
     });
   }, [session.kind === 'active' ? `active:${session.session.uid}` : session.kind, loadVehicleAndConnect]);
+
+  // 旁听模式且尚无车辆：桥可能稍后才通过广播/Download 补全 VIN，但不会再有新的 MQTT 帧。
+  // 轮询共享凭据，一旦拿到 VIN 就重新建只读车辆，避免永久卡在「正在读取车辆信息…」。
+  useEffect(() => {
+    if (session.kind !== 'active' || !isPassiveMode() || vehicle) return;
+    let cancelled = false;
+    const tick = async () => {
+      const s = sessionStore.current;
+      if (s.kind !== 'active' || vehicleRef.current) return;
+      const acc = await readPassiveAccount().catch(() => null);
+      if (cancelled || !acc?.vin) return;
+      if (vehicleRef.current?.vin === acc.vin) return;
+      void loadVehicleAndConnect(s.session.uid);
+    };
+    const timer = setInterval(() => {
+      void tick();
+    }, 2500);
+    void tick();
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [session.kind === 'active' ? `active:${session.session.uid}` : session.kind, vehicle, loadVehicleAndConnect]);
+
+  const saveManualVin = useCallback(async (): Promise<void> => {
+    const s = sessionStore.current;
+    if (s.kind !== 'active') return;
+    const vin = normalizeVin(manualVinInput);
+    if (!vin) {
+      setManualVinError('VIN 应为 17 位字母数字（不含 I、O、Q），请从官方 App 车辆信息里复制');
+      return;
+    }
+    setManualVinError(null);
+    applyManualVin(s.session.uid, vin);
+    setManualVinInput('');
+    await loadVehicleAndConnect(s.session.uid);
+  }, [manualVinInput, loadVehicleAndConnect]);
 
   /** 弹层是从哪打开的：只影响日志里的来源字段，不影响切车流程。 */
   const pickerSourceRef = useRef<SwitchSource>('topbar');
@@ -2251,9 +2290,41 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
 
       <View className="flex-1">
         {!vehicle ? (
-          <View className="flex-1 items-center justify-center gap-2">
+          <View className="flex-1 items-center justify-center gap-2 px-8">
             <SpinnerIcon />
             <Text className="text-[14px] text-on-surface-variant">正在读取车辆信息…</Text>
+            {isPassiveMode() ? (
+              <>
+                <Text className="mt-1 text-center text-[12px] leading-5 text-on-surface-variant">
+                  旁听模式：可打开小鹏官方 App 刷新一次车况让桥补全车辆信息；也可以直接填写官方 App 里显示的 17 位 VIN。
+                </Text>
+                <View className="mt-2 w-full flex-row items-center gap-2">
+                  <TextInput
+                    value={manualVinInput}
+                    onChangeText={(t) => {
+                      setManualVinInput(t);
+                      if (manualVinError) setManualVinError(null);
+                    }}
+                    placeholder="手动填写 17 位 VIN"
+                    placeholderTextColor="#9A938A"
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    maxLength={17}
+                    className="flex-1 rounded-box border border-outline-variant bg-surface-container-lowest px-3 py-2 text-[13px] text-on-surface"
+                  />
+                  <Pressable
+                    onPress={() => {
+                      void saveManualVin();
+                    }}
+                    className="rounded-box bg-primary px-4 py-2 active:opacity-80">
+                    <Text className="text-[13px] font-label text-on-primary">使用</Text>
+                  </Pressable>
+                </View>
+                {manualVinError ? (
+                  <Text className="text-center text-[12px] text-error">{manualVinError}</Text>
+                ) : null}
+              </>
+            ) : null}
           </View>
         ) : tab === 'control' ? (
           <ControlScreen
