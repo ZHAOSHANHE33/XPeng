@@ -207,7 +207,7 @@ class CouiNavModule(private val ctx: ReactApplicationContext) :
                         ),
                         rightAction = CouiNavigationBarAction(
                             icon = CouiIcons.Filled.Radar,
-                            contentDescription = "刷新车况",
+                            contentDescription = "充电记录",
                             onClick = { emit("coui:refresh", Arguments.createMap()) },
                         ),
                         onSelection = { select(it) },

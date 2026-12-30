@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import type { Vehicle, VehicleStatus } from '@xpeng/protocol/src/vehicles';
 import { resolveCloudCapabilities, type CloudCapabilities } from '@xpeng/protocol/src/cloud-capability';
 import { ScreenScroll, SectionLabel } from '../components';
@@ -371,6 +371,7 @@ export function StatusScreen({
   vehicle,
   capabilityTypeCodeOverride = null,
   caps: capsProp = null,
+  onOpenChargeHistory,
 }: {
   status: VehicleStatus | null;
   bottomInset: number;
@@ -380,6 +381,8 @@ export function StatusScreen({
   capabilityTypeCodeOverride?: string | null;
   /** 仅调试接缝：App 按覆盖车型 + function 预设算好的能力表透传；未传时组件自行解析。 */
   caps?: CloudCapabilities | null;
+  /** 打开「充电记录」历史弹层（上次充电统计的入口）。 */
+  onOpenChargeHistory?: () => void;
 }) {
   const palette = usePalette();
   // 能力表优先用 App 透传的（Debug function 预设）；未传时按覆盖车型代号自行解析。
@@ -524,7 +527,20 @@ export function StatusScreen({
 
       <View className="mb-5">
         <SectionLabel
-          right={<Text className="text-[11px] font-label text-on-surface-variant">最近一次</Text>}>
+          right={
+            <Pressable
+              onPress={onOpenChargeHistory}
+              accessibilityRole="button"
+              accessibilityLabel="查看全部充电记录"
+              className="min-h-[32px] flex-row items-center gap-0.5 active:opacity-70">
+              <Text className="text-[11px] font-label text-on-surface-variant">最近一次</Text>
+              {onOpenChargeHistory ? (
+                <Text className="text-[11px] font-label text-on-surface">
+                  {' · 全部记录 ›'}
+                </Text>
+              ) : null}
+            </Pressable>
+          }>
           上次充电统计
         </SectionLabel>
         <View className="border border-outline-variant bg-surface-container">

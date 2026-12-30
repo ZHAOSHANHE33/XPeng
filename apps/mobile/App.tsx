@@ -119,6 +119,13 @@ import { ConnectChargerSheet } from './src/ui/screens/ConnectChargerSheet';
 import { ProximityCalibrationSheet } from './src/ui/screens/ProximityCalibrationSheet';
 import { VehiclePickerSheet } from './src/ui/screens/VehiclePickerSheet';
 import { AdbPushSheet } from './src/ui/screens/AdbPushSheet';
+import { ChargingHistorySheet } from './src/ui/screens/ChargingHistory';
+import {
+  loadChargeHistory,
+  subscribeChargeHistory,
+  syncChargeHistory,
+  type ChargingRecord,
+} from './src/core/charge-history';
 import { TrunkConfirmSheet } from './src/ui/screens/TrunkConfirmSheet';
 import { AssistantScreen } from './src/ui/screens/Assistant';
 import { useKeyboardInset } from './src/ui/use-keyboard-inset';
@@ -349,6 +356,21 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
   const [vehiclePickerVisible, setVehiclePickerVisible] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [status, setStatus] = useState<VehicleStatus | null>(null);
+  const [chargeHistoryVisible, setChargeHistoryVisible] = useState(false);
+  const [chargeHistory, setChargeHistory] = useState<ChargingRecord[]>([]);
+
+  // 充电历史：车端 chargeStatistics 只保留最近一次，每次刷新到新的完整统计就落盘；
+  // 挂载时先读本机历史，后续由 syncChargeHistory 去重追加。
+  useEffect(() => {
+    const off = subscribeChargeHistory((list) => setChargeHistory(list));
+    void loadChargeHistory().then((list) => setChargeHistory(list));
+    return off;
+  }, []);
+
+  useEffect(() => {
+    if (!status) return;
+    void syncChargeHistory(status, vehicle?.vin ?? '').then((list) => setChargeHistory(list));
+  }, [status, vehicle?.vin]);
   const [link, setLink] = useState<LinkState>('idle');
   const [latency, setLatency] = useState<number | null>(null);
   /**
@@ -2230,8 +2252,10 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
             : 'dark',
       );
     });
+    // 底栏右侧按钮（雷达）改成「充电记录」入口：顶栏已有刷新按钮，这里正好用来
+    // 打开充电历史与累计统计。
     const offRefresh = couiNav.onRefresh(() => {
-      void refresh();
+      setChargeHistoryVisible(true);
     });
     return () => {
       offTab();
@@ -2402,6 +2426,7 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
             caps={caps}
             status={status}
             bottomInset={COUI_BAR_INSET}
+            onOpenChargeHistory={() => setChargeHistoryVisible(true)}
           />
         ) : tab === 'assistant' ? (
           <AssistantScreen
@@ -2633,6 +2658,11 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
         phase={effectiveChangelogPhase}
         onClose={closeChangelog}
         onDownload={handleChangelogDownload}
+      />
+      <ChargingHistorySheet
+        visible={chargeHistoryVisible}
+        onClose={() => setChargeHistoryVisible(false)}
+        records={chargeHistory}
       />
       {!nativeNavAttached && vehicle ? (
         <BottomNav active={tab} onChange={setTab} insetBottom={insets.bottom} />

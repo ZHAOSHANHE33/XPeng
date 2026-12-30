@@ -327,19 +327,22 @@ export function ControlScreen(props: {
         </View>
       ) : null}
 
-      {/* 车图展台 */}
-      <View className="w-full">
-        <View className="w-full" style={{ height: 168 }}>
-          {scheme === 'dark' ? (
-            <Image source={CAR_GLOW} className="absolute inset-0 w-full h-full" resizeMode="contain" />
-          ) : null}
-          <Image source={vehicleImageSource(vehicle)} className="w-full h-full" resizeMode="contain" />
+      {/* 车图展台：旁听模式拿不到车型（vehicleTypeCode 为空），只会有通用剪影，
+          干脆整块不显示，别放张空白图占位。 */}
+      {vehicle.vehicleTypeCode ? (
+        <View className="w-full">
+          <View className="w-full" style={{ height: 168 }}>
+            {scheme === 'dark' ? (
+              <Image source={CAR_GLOW} className="absolute inset-0 w-full h-full" resizeMode="contain" />
+            ) : null}
+            <Image source={vehicleImageSource(vehicle)} className="w-full h-full" resizeMode="contain" />
+          </View>
+          <View
+            className="w-full h-px"
+            style={{ backgroundColor: scheme === 'dark' ? '#6B6860' : palette.ink }}
+          />
         </View>
-        <View
-          className="w-full h-px"
-          style={{ backgroundColor: scheme === 'dark' ? '#6B6860' : palette.ink }}
-        />
-      </View>
+      ) : null}
 
       {/* 续航与 40 格刻度 */}
       <View className="pt-2.5 pb-1">
