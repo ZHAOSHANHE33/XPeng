@@ -52,17 +52,13 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Generate signing keystore
-        # 自签 keystore：与上游 release 签名不同，需卸载旧版后安装本包并重新登录。
+      - name: Restore fixed signing keystore
+        # 固定自签 keystore（PKCS12）：与上游 release 签名不同，首次需卸载上游版；
+        # 但本 fork 各版本之间签名一致，后续升级可直接覆盖安装，无需核心破解。
+        env:
+          KEYSTORE_B64: MIIKogIBAzCCClgGCSqGSIb3DQEHAaCCCkkEggpFMIIKQTCCBIoGCSqGSIb3DQEHBqCCBHswggR3AgEAMIIEcAYJKoZIhvcNAQcBMF8GCSqGSIb3DQEFDTBSMDEGCSqGSIb3DQEFDDAkBBBrcoJUDp/IWEQthSCTZ/7pAgIIADAMBggqhkiG9w0CCQUAMB0GCWCGSAFlAwQBKgQQ0v6GPJng9qpUrTTix5CeS4CCBAABK20o4djLe3dkyJDYmXzYXiOi2/PyUQrX9uDe8zNRWa/SnKcHzYbYF6LPztW6pGZCvkIU18jZsLPn26YZDP7dKyF4TkyqVNr5tMNK2oIqzbpMrOqwLn8wouaJwvf5wTREVCsj3PiUsP2xZTDI9fpHNgSoz6UTSOOuxapH5ZxWpt1uJbQwiJd3VlxdtooJ+OOrZK+SKUhuI8ZICUC2x7kp41meK4QY0tlioR6lEwA8PYctaapLF9KNM2XjNdqEdim0Rolnk630RZ9uLDmSZlmuqW4uC2KTa8UtBMsZfFemo7ACi/JOmZoG3QV/KsXkZwJ/YHN6AGUtVzi2MBffkl1tg8YRcymXU0luEHgq3ag5CkGh2p/GOzVuSdIkwBcCXCYDJi9JMaj8j7tHWyoAA7XYm5L+G2Q6O9IHVgWMOgIyz3Ci9bcHZv9P/14sM/ZwOU+R0gvu0yF5/jXMKQGVfG46lILGfyA8kbx0MYanTExASFhZRqgQTDu05SipFFXyyqFyEjSO/HyERz5DHHvpCF2ZVgol5PIrv3O6usp/DQHmcko3xtq1/DyCsj5egXMhPu2e9AVLUTdm0zcM6K1tStOqirGl0SKJFM8qfsNY8bxcvI3Pb51WPBR96+vAXt1ew5XOrCVzvFBbDjFDppSQq1i5K/gqg0nTJfmmhGeUpRIrRmtks3CURo3eznKlDugwF7ydxtEBmZhbLTFWySwCmfnkxepmRpetpbiterefZv+QZhhszHbtMjecA46iTQBcBL2IqIQeLx9xlWF3hBZI2tfelj8/NhGPTdO5saHlMzXdYIEt6bUe3Tlu2wAxOySwL1tJgEp3k2c76ukGp9Tpc4k1FeODjd6aptmBBlUsXUHlVh4eaNwdkWjvWYAyyWNRuKBGxU0MTY+aMPNo2ag68Xo2ZGHmEzk5Q4yurHZtIO/citLptJWjc2WLQgwU4DraqWDMedHyLGKB0Chzbi+YfIzn4ICSoxfzq2QAmJrqcg+b0vg1WD5/1QzpkA6N7i7h2kD/as3jQSBOqEJiDf44Q1zMscFDLYFAg9l6OkEW/e0PvazNbRugj+UGr56FM4J2td4DFAZBeAQOILOoMZZbZOcsQMVE8j1KMyQ7Y+Vw3LGBSaXDTLGBeKXLpaZZxzWMgMrzFAIIavnp34znz5WzZH9KTLEU2hul9pShOQbNMkJQgaeUkp7N5JYt1eGOa0d+RnQfS7vsoIgy3tW26I4M6ULiCPArf7UvgDtTPzT1hpX+irjpiUC0Z6Bduxy3zbfrNtYU/cUWV3K66WNuG4mn3U8dYxc2xHUWp3+wYXjxyCO6OM8kJStKt/N0Z4Dr3gOnhGaToCDYjLamsAP/Kc29CiftMIIFrwYJKoZIhvcNAQcBoIIFoASCBZwwggWYMIIFlAYLKoZIhvcNAQwKAQKgggU5MIIFNTBfBgkqhkiG9w0BBQ0wUjAxBgkqhkiG9w0BBQwwJAQQvFyyf4lRxbgaCucFwX7f0AICCAAwDAYIKoZIhvcNAgkFADAdBglghkgBZQMEASoEEPCT8GbtquVDGEPrr1r71PYEggTQKWU+HPpbzwfKMzlPvpucSEfLtC+0rJlUW/BzzFgDocdY4ywBrgaN/7WZqtJm9fWOen2AmpTNkODoQT/oXdRziuxfIyG3CdtF1AQ+Yl6I+kmvjPie0vnwh07U9hdXdQd/exYJrHwNrobJmp8/IprLtJAauiOKiMHJGvp3DludNXwXQHYPSBdsP/2PKcxehMEFYFvl3CscX/oMHGsqgXtPPqjeNESz9zIKEH0ihDMEDDwLYEyzzLHlUei2+bJjfraSbwMqFLWBfId6qY12gceSsgc925lNrKAXDIMVJFEh+Mdqjf7nWXZw1GivWDcvQXwAOaGY7Tx/QIgmKZU1XhJoZjwltA1Fd5JhO6Pmt8612L2KTvHzNvUzeCvwfWtsadWtIvy3IfH8l2EcFK/NKI0pQWeoW/XR7xb0WiNLNSmjVKYPqeyzbIeyvvTNCck/xJ58x/J2+68BzMSMPoTbZxzNhViJev/qMbWXDHBd2ycBQJdkB1NHbwyhroIfeD3Z0+bRefF8ap5543cqvte3dr2geWvMl09letDvK84pQ7g/L0RNAd4THfLQfbKtYYA81WUnIiqePUfX0OVoPiFnb2fZbbthEneIpcANOAlkCh7RpPyuafdZBAeCpjxwL6Ecfn6gk0JiPoJtyBWTGi4DtqqPN3t3TOd0ELcaPL9TXKyDkjKUPw2sVMCP2/1TB52yWK2vQ50VNz8K89dnXsHoOyNmGKEoL8v69ivnca/YMdg2Qch92bEkQrXoml8HCaVlXx+SuT+2j/z+tATTIhrm9iB8n12LHO9yB7HIjcxwUXLMDlnagTXM+3oyBW+5GfZxKr1eM8u+211OBYsUtTtYoM2Yv9Lab7fOjpbbz/5QEb+t/dEktEqnaTdbavti06GOKv1R8UKRUeAH0aQyqPDj1hCnuKG6MZNa2JZR7iQn6ihlerpqAavNpDuvcT8/Xt5e3SdS8u5S+NHz86fiZHRzY5e6cvhvE1GblAFHIAr9SsEpdZSJApak3oecpwzkspxqKJ+WU8IjKPtBhRPTdss1bPsXhf75l93I+u7D3NKlP+nfiShygR2H+CgOGfDF8uVUtT8MfzLp7QWJmgEU9hjOoP/KnI6HpuS/woJSLdGaxI2WhbZWBxB8tk8hndEwW5F4z5kDAqrwhKQVNMu6mELgJ+srFR92yyB16dpYA/7z1rEL8eOnKOxjEzEneJFDBMNbVN2i8Ww8PjETedAf0if5uVlKGEk2rRa7Dm7OFItgCtrQmOvmBaX4b4sEIczSZbQ0qmxzJQwmncPqAXNFHTUbR9vO6T6NPgyz0L7tL1i9IYDFxEUT9TUVNXI+6Dw7jVoytJLLoClPnPCuTmICLK+DV2jta5vcRQ/8GIbb0bIbtnkiFtDK7z1vXMm7ZdYFLlKpr2XaT6PfgdYeKueKpuiDTpTyFihRo1irOUz0ksJSPterbugVUjEr3ehIyt0692wO0yk0DXiB2A8ddLEN1+dmfIT+QgJ5OYWoLG1+jWtD/wgN0bN5HtGVRjGJvUdQH1PsXbNZAXiNr4vxrtsT+9P/S2t+DzJR29QnznicmEsC5N5aeIoDukr3YXW1glt5c/5YhlGvQc4yLZDAt5/mZ8xFcjikmc6rlk/jGbLGGVcfofGiy0sxSDAhBgkqhkiG9w0BCRQxFB4SAHgAcABlAG4AZwBsAGkAdgBlMCMGCSqGSIb3DQEJFTEWBBQTxRZCoZrE8E5L3p8FY/t/R3CIyDBBMDEwDQYJYIZIAWUDBAIBBQAEILP3dzDwf2Ae9EMo9t9LDnjfWNDAejDha9hUILPiA9oIBAiW99Z1qc2QiwICCAA=
         run: |
-          keytool -genkeypair -v \
-            -keystore "$RUNNER_TEMP/release.keystore" \
-            -alias xpenglive \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass xpenglive2026 \
-            -keypass xpenglive2026 \
-            -dname "CN=XPeng Charging Live, OU=Personal, O=Personal, L=CN, ST=CN, C=CN" \
-            -noprompt
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
 
       - name: Materialize client identity from public history
         # 客户端身份（APP_SECRET / mTLS 证书与私钥）随官方公开 APK 分发，本非用户凭据；

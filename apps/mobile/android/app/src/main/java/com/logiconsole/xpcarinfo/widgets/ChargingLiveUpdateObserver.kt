@@ -80,12 +80,15 @@ object ChargingLiveUpdateObserver {
         val updatedAt = o.optLong("updatedAt", 0L)
         val soc = o.optInt("soc", -1)
         val remain = o.optInt("chargeRemainMin", -1)
-
+        val rangeKm = o.optInt("rangeKm", -1)
+        // 实时功率来自 interval.charge.charge_rate（约 3 秒一帧），单位尚未实证，
+        // 暂按 kW 展示；取整数避免每帧抖动导致通知频繁重发。
+        val power = o.optDouble("chargeRateKw", Double.NaN).takeIf { it.isFinite() && it > 0 }?.let { it.toInt() }
         if (!charging || updatedAt <= 0L || System.currentTimeMillis() - updatedAt > FRESH_MS) {
             return clear(ctx)
         }
 
-        val key = "$soc|$remain"
+        val key = "$soc|$remain|$power|$rangeKm"
         if (key == lastKey) return
 
         val manager = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -95,14 +98,19 @@ object ChargingLiveUpdateObserver {
         }
 
         val pct = soc.coerceIn(0, 100)
+        val title = buildString {
+            append("正在充电")
+            if (power != null) append(" · $power kW")
+        }
         val text = buildString {
             append("$pct%")
             if (remain > 0) append(" · 约 $remain 分钟充满")
+            if (rangeKm > 0) append(" · $rangeKm km")
         }
 
         val builder = Notification.Builder(ctx, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_widget_notify)
-            .setContentTitle("正在充电")
+            .setSmallIcon(R.drawable.ic_charge_live)
+            .setContentTitle(title)
             .setContentText(text)
             // Live Updates 硬性要求：ongoing + contentTitle + 无 RemoteViews +
             // 不 setColorized(true) + 非 groupSummary + 渠道非 IMPORTANCE_MIN。
@@ -112,17 +120,17 @@ object ChargingLiveUpdateObserver {
             .setContentIntent(openApp(ctx))
 
         if (Build.VERSION.SDK_INT >= 36) {
-            // Android 16 进度轨道：按电量着色 + 轨道上的电量追踪图标。
+            // Android 16 进度轨道：按电量着色 + 轨道上的闪电追踪图标。
             // 注意 ProgressStyle 会覆盖 Builder.setProgress 的 extras，二者只取其一。
             builder.setStyle(
                 Notification.ProgressStyle()
                     .setStyledByProgress(true)
                     .setProgress(pct)
                     .addProgressSegment(
-                        Notification.ProgressStyle.Segment(100).setColor(Color.GREEN),
+                        Notification.ProgressStyle.Segment(100).setColor(Color.parseColor("#34C759")),
                     )
                     .setProgressTrackerIcon(
-                        Icon.createWithResource(ctx, R.drawable.ic_widget_notify),
+                        Icon.createWithResource(ctx, R.drawable.ic_charge_live),
                     ),
             )
             // 状态栏胶囊文字建议 ≤ 7 字符，如 "68% 32m"。
@@ -136,7 +144,7 @@ object ChargingLiveUpdateObserver {
 
         manager.notify(NOTIFICATION_ID, builder.build())
         lastKey = key
-        Log.i(TAG, "posted $text")
+        Log.i(TAG, "posted $title | $text")
     }
 
     private fun clear(ctx: Context) {

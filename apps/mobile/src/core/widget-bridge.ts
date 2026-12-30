@@ -454,6 +454,9 @@ function snapshotFields(status: VehicleStatus): Record<string, unknown> {
     // 组件状态行要显示「充电中 · 约 N 分充满」，所以剩余分钟必须单独落盘：
     // 只有布尔量时只能写「充电中」，用户看不到还要等多久。
     chargeRemainMin: typeof chargeMin === 'number' && chargeMin > 0 ? Math.round(chargeMin) : null,
+    // 充电实时功率（interval.charge.charge_rate，约 3 秒一帧），供 Live Updates 胶囊展示。
+    // 上游字段表未实证单位，暂按 kW 透传；若真机读数需要换算，只需改这一处。
+    chargeRateKw: floatOrNull(status?.interval?.charge?.charge_rate),
     lockState: triState(lock),
     fiveDoorClosed: fiveDoorClosed(door),
     acOn: triState(hvac?.hvac_on),

@@ -157,6 +157,7 @@ android {
                 // 本地属性里写的是相对 android/ 的路径；CI 传的是绝对路径，两者都成立。
                 def storePath = project.property("xpReleaseStoreFile").toString()
                 storeFile new File(storePath).isAbsolute() ? new File(storePath) : rootProject.file(storePath)
+                storeType "PKCS12"
                 storePassword project.property("xpReleaseStorePassword").toString()
                 keyAlias project.property("xpReleaseKeyAlias").toString()
                 keyPassword project.property("xpReleaseKeyPassword").toString()
