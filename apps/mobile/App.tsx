@@ -33,6 +33,7 @@ import {
   couiNav,
   native,
   onNetworkChange,
+  openAllFilesAccessSettings,
   openAppDetailsSettings,
   openBatteryOptimizationSettings,
   readSelectedVin,
@@ -1109,7 +1110,15 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
     if (isPassiveMode()) {
       const acc = await readPassiveAccount();
       const vin = acc?.vin;
-      if (!vin) return;
+      if (!vin) {
+        // 桥还没带出 VIN（例如首次只从 Paho 拿到账号）：先按账号订阅，
+        // 首条 st=19 报文会自举 VIN，触发 onPassiveVin 后重新进入这里并正式选车。
+        const cur = sessionStore.current;
+        if (cur.kind === 'active') {
+          await carLink.connect('', cur.session.uid).catch(() => {});
+        }
+        return;
+      }
       const passiveVehicle: Vehicle = {
         vin,
         plateNo: '',
@@ -1168,13 +1177,15 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
   }, [switchToVehicle]);
 
   // 旁听模式下桥若未带出 vin，第一条 st=19 到达后会自动回填并触发选车。
+  // 依赖会话激活态：启动时 readPassiveAccount 是异步的，首帧 isPassiveMode() 仍为 false，
+  // 不把会话写进依赖会让这个订阅永远注册不上。
   useEffect(() => {
-    if (!isPassiveMode()) return;
+    if (session.kind !== 'active' || !isPassiveMode()) return;
     return onPassiveVin(() => {
       const s = sessionStore.current;
       if (s.kind === 'active') void loadVehicleAndConnect(s.session.uid);
     });
-  }, [loadVehicleAndConnect]);
+  }, [session.kind === 'active' ? `active:${session.session.uid}` : session.kind, loadVehicleAndConnect]);
 
   /** 弹层是从哪打开的：只影响日志里的来源字段，不影响切车流程。 */
   const pickerSourceRef = useRef<SwitchSource>('topbar');
@@ -1427,10 +1438,24 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
         retryVehicleLoad();
         // 回到前台补一次组件重画：后台期间组件上的「执行中…」可能已经过期。
         void native.refreshWidgets().catch(() => 0);
+        // 旁听凭据可能刚由 LSPosed 桥捕获并通过广播写入本地缓存：
+        // 回前台补读一次，命中则自动切入只读旁听（无需用户手动重开 App）。
+        if (!isPassiveMode()) {
+          void readPassiveAccount()
+            .then((acc) => {
+              if (!acc) return;
+              const cur = sessionStore.current;
+              sessionStore.adoptPassiveSession(acc.uid);
+              if (cur.kind === 'active' && cur.session.uid === acc.uid) {
+                void loadVehicleAndConnect(acc.uid);
+              }
+            })
+            .catch(() => {});
+        }
       }
     });
     return () => sub.remove();
-  }, [retryVehicleLoad, applyRemoteStartEffect]);
+  }, [retryVehicleLoad, applyRemoteStartEffect, loadVehicleAndConnect]);
 
   /**
    * 启动/切车/保存快捷指令时，把「按本车能力过滤并补齐为 4 项」的结果写入桌面组件读的
@@ -1942,6 +1967,14 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
       setNotice(`打开应用详情设置失败：${e instanceof Error ? e.message : String(e)}`);
     }
   }, []);
+  /** 旁听模式：直读 Download 凭据文件需要「所有文件访问权限」，这里给一个设置入口。 */
+  const openAllFiles = useCallback(async (): Promise<void> => {
+    try {
+      await openAllFilesAccessSettings();
+    } catch (e) {
+      setNotice(`打开所有文件访问权限设置失败：${e instanceof Error ? e.message : String(e)}`);
+    }
+  }, []);
 
   // 窗口自然到期：1Hz 视图刷新到 0 秒时让 store 清窗口并给出「已结束」反馈。
   useEffect(() => {
@@ -2334,6 +2367,7 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
             onEditSuppression={() => setSuppressionVisible(true)}
             onOpenBatterySettings={openBatterySettings}
             onOpenAppDetails={openAppDetails}
+            onOpenAllFilesSettings={openAllFiles}
             verboseLog={verboseLog}
             onVerboseLogChange={changeVerboseLog}
             onRecalibrate={() => setCalibrationVisible(true)}

@@ -39,6 +39,9 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <!-- 推装期间前台服务类型（Android 14 起必须声明 dataSync 权限与类型）。 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- 旁听模式兜底：直接读取官方 App 写入 Download 的 MQTT 凭据（绕开 MediaStore 跨包隔离）。
+         不授权也能用（广播缓存 / Provider 通道优先），授权后更稳。 -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
     <application
       android:name=".MainApplication"
@@ -51,6 +54,15 @@
       android:theme="@style/AppTheme"
       android:usesCleartextTraffic="${usesCleartextTraffic}"
       android:supportsRtl="true">
+      <!-- 旁听凭据广播：LSPosed 桥在官方 App 进程里捕获凭据后显式发给本包，
+           静态接收器在进程存活/被唤醒时缓存到 SharedPreferences。 -->
+      <receiver
+        android:name=".bridge.PassiveCredentialReceiver"
+        android:exported="true">
+        <intent-filter>
+          <action android:name="com.logiconsole.xpcarinfo.action.MQTT_CREDENTIAL" />
+        </intent-filter>
+      </receiver>
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"

@@ -118,7 +118,8 @@ class CarLink {
     onMqttReconnectDue((e) => {
       if (e.id !== CONNECTION_ID) return;
       this.reconnectDueAt = 0;
-      if (!this.runtime.vin || sessionStore.current.kind !== 'active') return;
+      // 旁听模式允许空 vin 建连（订阅按账号，VIN 由首条 st=19 报文自举）。
+      if ((!this.runtime.vin && !isPassiveMode()) || sessionStore.current.kind !== 'active') return;
       if (this.state === 'connecting') return;
       void this.connect(this.runtime.vin, Number(this.runtime.uid));
     });
@@ -183,7 +184,7 @@ class CarLink {
     this.netUnsub = onNetworkChange((e) => {
       this.networkAvailable = e.available;
       const decision = decideNetworkChangeAction({
-        hasSession: Boolean(this.runtime.vin) && sessionStore.current.kind === 'active',
+        hasSession: (Boolean(this.runtime.vin) || isPassiveMode()) && sessionStore.current.kind === 'active',
         state: this.state,
         available: e.available,
         switched: e.switched,
@@ -208,7 +209,8 @@ class CarLink {
   }
 
   private scheduleReconnect(delayMs: number, trigger: string) {
-    if (!this.runtime.vin || sessionStore.current.kind !== 'active') return;
+    // 旁听模式允许空 vin 建连：订阅只看 uid/deviceId，VIN 由首条 st=19 报文自举。
+    if ((!this.runtime.vin && !isPassiveMode()) || sessionStore.current.kind !== 'active') return;
     const dueAt = Date.now() + delayMs;
     // 已有更早的重连在排队（例如切网 500 ms 防抖）时，不要被较长的断线退避往后推。
     if (this.reconnectDueAt !== 0 && this.reconnectDueAt <= dueAt) return;
@@ -228,7 +230,7 @@ class CarLink {
       xpLog('mqtt', `skip backoff reconnect (${trigger}): network unavailable`);
       return;
     }
-    if (!this.runtime.vin || sessionStore.current.kind !== 'active') return;
+    if ((!this.runtime.vin && !isPassiveMode()) || sessionStore.current.kind !== 'active') return;
     const delayMs = nextMqttReconnectDelay(this.reconnectAttempt);
     this.reconnectAttempt += 1;
     this.scheduleReconnect(delayMs, `${trigger}#${this.reconnectAttempt}`);
@@ -347,9 +349,13 @@ class CarLink {
         this.scheduleReconnect(NETWORK_SWITCH_DEBOUNCE_MS, 'deferred-network-switch');
         return;
       }
-      await this.readStatus().catch(() => {
-        // 首次读状态失败不阻断连接；用户可手动刷新
-      });
+      // 旁听模式无 VIN 时先不查询：空 vin 的 st=19 查询没有意义，
+      // 等车端主动推送（或首条回执）带出 vin 后再由 App 侧切车补读。
+      if (this.runtime.vin) {
+        await this.readStatus().catch(() => {
+          // 首次读状态失败不阻断连接；用户可手动刷新
+        });
+      }
     } catch (e) {
       if (gen !== this.runtime.generation) return;
       this.setState('offline', e instanceof Error ? e.message : String(e));
@@ -454,7 +460,8 @@ class CarLink {
    * 2. 即使连接没断，界面上的车况也可能是进后台前的旧值，补读一次确保界面最新。
    */
   async resume(): Promise<void> {
-    if (!this.runtime.vin || sessionStore.current.kind !== 'active') return;
+    // 旁听模式允许空 vin：没拿到 VIN 也要先保持账号订阅，等首条 st=19 自举。
+    if ((!this.runtime.vin && !isPassiveMode()) || sessionStore.current.kind !== 'active') return;
     if (this.state === 'online') {
       await this.readStatus().catch(() => {});
       return;

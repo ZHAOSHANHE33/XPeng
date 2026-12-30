@@ -223,6 +223,7 @@ export function xpSetBleDiagnosticsVerbose(enabled: boolean): void {
 interface SystemSettingsNative {
   openBatteryOptimizationSettings(): Promise<null>;
   openAppDetailsSettings(): Promise<null>;
+  openAllFilesAccessSettings?(): Promise<null>;
 }
 
 const settingsBridge = NativeModules.XpengBle as SystemSettingsNative | undefined;
@@ -240,6 +241,15 @@ export async function openBatteryOptimizationSettings(): Promise<void> {
 /** 打开本应用的应用详情页（厂商自启动/后台运行开关通常在这里）。 */
 export async function openAppDetailsSettings(): Promise<void> {
   await requireSettingsBridge().openAppDetailsSettings();
+}
+
+/** 打开「所有文件访问权限」设置（旁听模式直读 Download 凭据文件时更稳）。 */
+export async function openAllFilesAccessSettings(): Promise<void> {
+  const bridge = requireSettingsBridge();
+  if (typeof bridge.openAllFilesAccessSettings !== 'function') {
+    throw new Error('当前原生版本不支持打开所有文件访问权限设置');
+  }
+  await bridge.openAllFilesAccessSettings();
 }
 
 /**

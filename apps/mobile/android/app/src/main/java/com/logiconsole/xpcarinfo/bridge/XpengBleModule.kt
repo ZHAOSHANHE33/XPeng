@@ -1314,6 +1314,29 @@ class XpengBleModule(private val ctx: ReactApplicationContext) : ReactContextBas
     } }
 
     /**
+     * 旁听模式兜底：打开「所有文件访问权限」设置页。
+     *
+     * 小鹏友没授权时也能靠模块广播缓存 / Provider 拿到旁听凭据；授权后还能直读
+     * 官方 App 写入 Download 的 `xpeng-mqtt-owner.json`，绕开 MediaStore 跨包隔离。
+     */
+    @ReactMethod fun openAllFilesAccessSettings(p: Promise) { handler.post {
+        val candidates = listOf(
+            Intent(
+                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                Uri.parse("package:${ctx.packageName}"),
+            ),
+            Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION),
+        )
+        for (intent in candidates) {
+            if (openSettingsIntent(intent)) {
+                p.resolve(null)
+                return@post
+            }
+        }
+        p.reject("E_SETTINGS", "无法打开所有文件访问权限设置")
+    } }
+
+    /**
      * 发一条一次性动作通知（如「已自动锁车」）。
      *
      * 走原生而不是 JS 的推送库：动作发生在后台，此刻 JS 可能已被系统冻结，

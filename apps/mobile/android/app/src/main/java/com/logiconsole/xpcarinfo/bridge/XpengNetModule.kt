@@ -411,48 +411,124 @@ class XpengNetModule(private val ctx: ReactApplicationContext) :
     }
 
     /**
-     * 旁听模式：从 LSPosed 模块 `XPengLsposedBridge` 的 ContentProvider 读取官方 App
-     * 当前正在使用的 MQTT 凭据 JSON。读不到返回 null，JS 侧回落到正常登录流程。
+     * 旁听模式：从 LSPosed 模块 `XPengLsposedBridge` 读取官方 App 当前正在使用的
+     * MQTT 凭据 JSON。读不到返回 null，JS 侧回落到正常登录流程。
      * 不调用 createMqttAccount，不会挤掉官方 App。
+     *
+     * 多通道依次尝试：
+     *  1. 本地缓存（模块捕获后显式广播写入 SharedPreferences，进程被杀也保留）；
+     *  2. 公共 Download 文件直读（已授予所有文件访问权限时可用，绕开 MediaStore 跨包隔离）；
+     *  3. MediaStore 查询兼容旧通道；
+     *  4. 模块 ContentProvider（模块进程存活或允许关联启动时可用）。
      */
     @ReactMethod
     fun readSharedMqttAccount(promise: Promise) {
         io.execute {
-            var json: String? = null
-            // 优先读 MediaStore Download：不需要跨 App 启动模块进程，
-            // ColorOS 的 OplusAppStartupManager 会拦截通过 ContentProvider 拉起模块。
-            try {
-                val col = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            val json = readSharedMqttAccountSync()
+            XpengLog.log("mqtt", "readSharedMqttAccount hit=${json != null}")
+            promise.resolve(json)
+        }
+    }
+
+    /** 凭据是否可用：格式合法且（若有 expireTime）未过期。 */
+    private fun usableCredential(json: String?): Boolean {
+        if (json.isNullOrBlank()) return false
+        return try {
+            val o = org.json.JSONObject(json)
+            val clientId = o.optString("clientId")
+            val password = o.optString("password")
+            val expire = o.optLong("expireTime", 0L)
+            clientId.startsWith("xmart:app:") && password.isNotBlank() &&
+                (expire <= 0L || expire > System.currentTimeMillis())
+        } catch (e: Throwable) {
+            false
+        }
+    }
+
+    private fun readSharedMqttAccountSync(): String? {
+        // 1. 广播缓存（最优先：不依赖任何跨进程通道）
+        try {
+            val cached = ctx.getSharedPreferences("xpeng", 0).getString("passive.credential.v1", null)
+            if (usableCredential(cached)) {
+                XpengLog.log("mqtt", "readSharedMqttAccount source=cache")
+                return cached
+            }
+        } catch (e: Exception) {
+            XpengLog.log("mqtt", "read cache failed: ${e.javaClass.simpleName}")
+        }
+        // 2. Download 直读
+        try {
+            val dir = android.os.Environment.getExternalStoragePublicDirectory(
+                android.os.Environment.DIRECTORY_DOWNLOADS,
+            )
+            for (name in listOf("xpeng-mqtt-owner.json", "mqtt-owner.json")) {
+                val f = java.io.File(dir, name)
+                if (f.canRead()) {
+                    val text = f.readText(Charsets.UTF_8)
+                    if (usableCredential(text)) {
+                        XpengLog.log("mqtt", "readSharedMqttAccount source=file")
+                        return text
+                    }
+                }
+            }
+            val candidates = dir.listFiles { f ->
+                f.isFile && f.name.endsWith(".json") &&
+                    (f.name.startsWith("xpeng-mqtt-owner") || f.name.startsWith("mqtt-owner"))
+            }
+            if (candidates != null) {
+                val sorted = candidates.sortedByDescending { it.lastModified() }
+                for (f in sorted) {
+                    if (!f.canRead()) continue
+                    val text = f.readText(Charsets.UTF_8)
+                    if (usableCredential(text)) {
+                        XpengLog.log("mqtt", "readSharedMqttAccount source=file-latest")
+                        return text
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            XpengLog.log("mqtt", "read file failed: ${e.javaClass.simpleName}")
+        }
+        // 3. MediaStore 查询
+        try {
+            val col = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            for (name in listOf("xpeng-mqtt-owner.json", "mqtt-owner.json")) {
+                var text: String? = null
                 val cursor = ctx.contentResolver.query(
                     col,
                     arrayOf(MediaStore.Downloads._ID),
                     "${MediaStore.Downloads.DISPLAY_NAME}=?",
-                    arrayOf("mqtt-owner.json"),
+                    arrayOf(name),
                     null,
                 )
                 cursor?.use { c ->
                     if (c.moveToFirst()) {
                         val uri = Uri.withAppendedPath(col, c.getLong(0).toString())
                         ctx.contentResolver.openInputStream(uri)?.use { ins ->
-                            json = ins.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                            text = ins.bufferedReader(Charsets.UTF_8).use { it.readText() }
                         }
                     }
                 }
-            } catch (e: Exception) {
-                XpengLog.log("mqtt", "read Download failed: ${e.javaClass.simpleName}")
-            }
-            // 兜底：模块 ContentProvider（部分系统允许）
-            if (json == null) {
-                try {
-                    val uri = Uri.parse("content://com.zhaoshanhe.xpeng.mqttbridge.provider")
-                    json = ctx.contentResolver.call(uri, "get", null, null)?.getString("json")
-                } catch (e: Exception) {
-                    XpengLog.log("mqtt", "read provider failed: ${e.javaClass.simpleName}")
+                if (usableCredential(text)) {
+                    XpengLog.log("mqtt", "readSharedMqttAccount source=mediastore")
+                    return text
                 }
             }
-            XpengLog.log("mqtt", "readSharedMqttAccount hit=${json != null}")
-            promise.resolve(json)
+        } catch (e: Exception) {
+            XpengLog.log("mqtt", "read Download failed: ${e.javaClass.simpleName}")
         }
+        // 4. 模块 ContentProvider
+        try {
+            val uri = Uri.parse("content://com.zhaoshanhe.xpeng.mqttbridge.provider")
+            val fromProvider = ctx.contentResolver.call(uri, "get", null, null)?.getString("json")
+            if (usableCredential(fromProvider)) {
+                XpengLog.log("mqtt", "readSharedMqttAccount source=provider")
+                return fromProvider
+            }
+        } catch (e: Exception) {
+            XpengLog.log("mqtt", "read provider failed: ${e.javaClass.simpleName}")
+        }
+        return null
     }
 
     /** console.* 的 TAG 由 RN 固定为 ReactNativeJS、混着框架日志；这里改用业务 TAG 便于一条 filterspec 收全。 */

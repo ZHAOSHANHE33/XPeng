@@ -123,6 +123,8 @@ export function SettingsScreen(props: {
   onOpenBatterySettings: () => void;
   /** 打开应用详情页（厂商自启动/后台运行白名单通常在这里）。 */
   onOpenAppDetails: () => void;
+  /** 打开「所有文件访问权限」设置（旁听模式直读 Download 凭据文件时需要）。 */
+  onOpenAllFilesSettings?: () => void;
   /** 账号下全部车辆；长度 > 1 时才出现「切换车辆」入口。 */
   vehicles: readonly Vehicle[];
   onOpenVehicleSwitch: () => void;
@@ -215,6 +217,7 @@ export function SettingsScreen(props: {
     onEditSuppression,
     onOpenBatterySettings,
     onOpenAppDetails,
+    onOpenAllFilesSettings,
     vehicles,
     onOpenVehicleSwitch,
     logBytes,
@@ -580,6 +583,19 @@ export function SettingsScreen(props: {
                 <Text className="text-[11px] font-label text-on-surface">应用详情 / 自启动</Text>
               </Keycap>
             </View>
+            {onOpenAllFilesSettings ? (
+              <View className="mt-2">
+                <Text className="text-[11px] font-label text-on-surface-variant">
+                  旁听模式（LSPosed 桥）建议授予「所有文件访问权限」：模块广播/Provider 不可用时，仍可直读官方 App 写入 Download 的只读凭据。
+                </Text>
+                <Keycap
+                  onPress={onOpenAllFilesSettings}
+                  accessibilityLabel="打开所有文件访问权限设置"
+                  className="mt-2 min-h-[44px] rounded bg-surface-container-low items-center justify-center">
+                  <Text className="text-[11px] font-label text-on-surface">所有文件访问权限</Text>
+                </Keycap>
+              </View>
+            ) : null}
           </View>
         </Card>
       </Group>
