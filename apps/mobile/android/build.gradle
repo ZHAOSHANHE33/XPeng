@@ -4,7 +4,8 @@ buildscript {
         // COUI-Kit 17.0.2 AAR 声明 minSdk 31 / minCompileSdk 37.1 / minAgp 9.1.0，
         // 与库 manifest 合并检查保持一致，不使用 overrideLibrary 绕过。
         minSdkVersion = 31
-        compileSdkVersion = "37.2"
+        compileSdkVersion = 37
+        compileSdkMinor = 2
         ndkVersion = "27.1.12297006"
         targetSdkVersion = 36
         kotlinVersion = "2.4.20"
