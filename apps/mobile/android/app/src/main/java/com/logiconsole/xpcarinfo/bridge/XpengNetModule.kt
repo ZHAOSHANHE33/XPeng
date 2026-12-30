@@ -3,6 +3,7 @@ package com.logiconsole.xpcarinfo.bridge
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Uri
+import android.provider.MediaStore
 import android.net.Network
 import android.util.Log
 import com.facebook.react.bridge.Arguments
@@ -417,14 +418,40 @@ class XpengNetModule(private val ctx: ReactApplicationContext) :
     @ReactMethod
     fun readSharedMqttAccount(promise: Promise) {
         io.execute {
+            var json: String? = null
+            // 优先读 MediaStore Download：不需要跨 App 启动模块进程，
+            // ColorOS 的 OplusAppStartupManager 会拦截通过 ContentProvider 拉起模块。
             try {
-                val uri = Uri.parse("content://com.zhaoshanhe.xpeng.mqttbridge.provider")
-                val res = ctx.contentResolver.call(uri, "get", null, null)
-                promise.resolve(res?.getString("json"))
+                val col = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                val cursor = ctx.contentResolver.query(
+                    col,
+                    arrayOf(MediaStore.Downloads._ID),
+                    "${MediaStore.Downloads.DISPLAY_NAME}=?",
+                    arrayOf("mqtt-owner.json"),
+                    null,
+                )
+                cursor?.use { c ->
+                    if (c.moveToFirst()) {
+                        val uri = Uri.withAppendedPath(col, c.getLong(0).toString())
+                        ctx.contentResolver.openInputStream(uri)?.use { ins ->
+                            json = ins.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                        }
+                    }
+                }
             } catch (e: Exception) {
-                XpengLog.log("mqtt", "readSharedMqttAccount failed: ${e.javaClass.simpleName}")
-                promise.resolve(null)
+                XpengLog.log("mqtt", "read Download failed: ${e.javaClass.simpleName}")
             }
+            // 兜底：模块 ContentProvider（部分系统允许）
+            if (json == null) {
+                try {
+                    val uri = Uri.parse("content://com.zhaoshanhe.xpeng.mqttbridge.provider")
+                    json = ctx.contentResolver.call(uri, "get", null, null)?.getString("json")
+                } catch (e: Exception) {
+                    XpengLog.log("mqtt", "read provider failed: ${e.javaClass.simpleName}")
+                }
+            }
+            XpengLog.log("mqtt", "readSharedMqttAccount hit=${json != null}")
+            promise.resolve(json)
         }
     }
 

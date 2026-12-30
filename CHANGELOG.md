@@ -29,6 +29,11 @@
 - 只写用户能感知的变化，过滤 ci / chore / test / build / docs / refactor 等纯内部提交。
 -->
 
+## v0.23.6 — 2026-12-31
+
+### 修复
+- 旁听模式凭据读取改为优先走公共 Download（MediaStore），绕过 ColorOS 对跨 App 启动模块 ContentProvider 的限制，配合 LSPosed 桥 v1.0.2 使用
+
 ## v0.23.5 — 2026-12-31
 
 ### 新增
