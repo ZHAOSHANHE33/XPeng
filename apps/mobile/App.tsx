@@ -327,6 +327,9 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
   const keyboardInset = useKeyboardInset();
   const [session, setSession] = useState<SessionState>({ kind: 'loading' });
   const [tab, setTab] = useState<TabKey>('control');
+  // 原生 COUI 悬浮底栏是否真的挂上了窗口；没挂上时回退到 RN 自带 BottomNav，
+  // 否则底栏缺失会直接导致「状态/设置」两页完全进不去。
+  const [nativeNavAttached, setNativeNavAttached] = useState(couiNav.available);
   // ── AI 车控助手（Issue #37）：快照订阅 / 配置摘要 / 配置 Sheet 可见性 ──
   // `aiController` 为模块级单例（同 carLink/sessionStore），此处只订阅快照、不负责创建/销毁。
   const [aiState, setAiState] = useState<AiControllerState>(() => aiController.getState());
@@ -2184,6 +2187,27 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
     void updater.download();
   }, [debugUpdate, updater]);
 
+  // 探测原生胶囊是否挂载成功：600ms 后若还没挂上就切到 RN BottomNav 兜底。
+  useEffect(() => {
+    if (!couiNav.available) return;
+    let alive = true;
+    const check = () => {
+      void couiNav.isAttached().then((ok) => {
+        if (alive) setNativeNavAttached(ok);
+      });
+    };
+    const off = couiNav.onAttached(() => setNativeNavAttached(true));
+    check();
+    const t1 = setTimeout(check, 600);
+    const t2 = setTimeout(check, 2000);
+    return () => {
+      alive = false;
+      off();
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, []);
+
   // COUI 悬浮底栏（原生 Compose NavigationBar）：与 RN 的 Tab / 深浅色 / 键盘显隐双向同步。
   const COUI_TABS: TabKey[] = ['control', 'status', 'settings'];
   useEffect(() => {
@@ -2217,7 +2241,7 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
   }, [tab, scheme, theme, keyboardInset, setTheme, refresh]);
 
   // 原生 COUI 悬浮胶囊约 64dp + 10dp 悬浮间距 + 系统底部安全区，给 RN 正文留足避让。
-  const COUI_BAR_INSET = 94 + insets.bottom;
+  const COUI_BAR_INSET = (nativeNavAttached ? 94 : 52) + insets.bottom;
   const themed = themeVars(scheme, fontMode);
   const debugExpState = debugSeamsOn
     ? `rangingVisible=${experimentalRangingVisible(capabilityVehicle?.vehicleTypeCode ?? '') ? 'true' : 'false'} v3Visible=${experimentalV3Visible(capabilityVehicle?.vehicleTypeCode ?? '') ? 'true' : 'false'} ranging=${expRangingEnabled ? '1' : '0'} v3=${expV3Enabled ? '1' : '0'} vinHash=${redactor.hash(expTargetVin)}`
@@ -2250,7 +2274,9 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
     );
   }
 
-  const plateNo = vehicle?.plateNo || '—';
+  const plateNo =
+    vehicle?.plateNo ||
+    (isPassiveMode() && vehicle?.vin ? `尾号 ${vehicle.vin.slice(-6).toUpperCase()}` : '—');
   const modelName = (vehicle && vehicleModelLabel(vehicle)) || '—';
   const vehicleLabel = `${modelName} · ${plateNo}`;
   // 单车账号：完全不出现切车控件（`onPressVehicle` 传 null）。
@@ -2608,6 +2634,9 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
         onClose={closeChangelog}
         onDownload={handleChangelogDownload}
       />
+      {!nativeNavAttached && vehicle ? (
+        <BottomNav active={tab} onChange={setTab} insetBottom={insets.bottom} />
+      ) : null}
     </View>
   );
 }

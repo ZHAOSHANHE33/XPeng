@@ -36,6 +36,15 @@ class MainActivity : ReactActivity() {
   }
 
   /**
+   * 回到前台再挂一次悬浮底栏：原生模块实例通常晚于 onCreate 才创建，
+   * 此时 RN 已就绪，attach 不再依赖初始化顺序。
+   */
+  override fun onResume() {
+    super.onResume()
+    CouiNavModule.attach(this)
+  }
+
+  /**
    * 热启动（`singleTask`）：App 已在运行时再分享一个 APK，系统走 `onNewIntent`。先
    * `setIntent` 让 `getIntent()` 反映最新 Intent，再交收件箱处理。
    */

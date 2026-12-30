@@ -380,6 +380,7 @@ const couiNavModule = NativeModules.CouiNav as
       setSelectedTab(index: number): void;
       setDarkTheme(dark: boolean): void;
       setVisible(visible: boolean): void;
+      isAttached?(): Promise<boolean>;
     }
   | undefined;
 
@@ -390,6 +391,19 @@ export const couiNav = {
   setSelectedTab: (index: number) => couiNavModule?.setSelectedTab(index),
   setDarkTheme: (dark: boolean) => couiNavModule?.setDarkTheme(dark),
   setVisible: (visible: boolean) => couiNavModule?.setVisible(visible),
+  /** 原生胶囊是否真的挂到了窗口上（挂载失败时 RN 需要回退到自带 BottomNav）。 */
+  isAttached: async (): Promise<boolean> => {
+    try {
+      return (await couiNavModule?.isAttached?.()) === true;
+    } catch {
+      return false;
+    }
+  },
+  onAttached(cb: () => void): () => void {
+    if (!couiNavEmitter) return () => {};
+    const sub = couiNavEmitter.addListener('coui:attached', () => cb());
+    return () => sub.remove();
+  },
   onTabSelected(cb: (index: number) => void): () => void {
     if (!couiNavEmitter) return () => {};
     const sub = couiNavEmitter.addListener('coui:tab-selected', (e: { index?: number }) => {
