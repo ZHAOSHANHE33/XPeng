@@ -59,7 +59,7 @@ class CouiNavModule(private val ctx: ReactApplicationContext) :
     }
 
     private var selectedIndex by mutableIntStateOf(0)
-    private var darkTheme by mutableStateOf(false)
+    private var darkMode by mutableStateOf(false)
     private var barVisible by mutableStateOf(true)
     private var composedView: ComposeView? = null
 
@@ -99,7 +99,7 @@ class CouiNavModule(private val ctx: ReactApplicationContext) :
 
     @ReactMethod
     fun setDarkTheme(dark: Boolean) {
-        main.post { darkTheme = dark }
+        main.post { darkMode = dark }
     }
 
     @ReactMethod
@@ -119,9 +119,9 @@ class CouiNavModule(private val ctx: ReactApplicationContext) :
 
     @Composable
     private fun CouiFloatingBar() {
-        CouiTheme(darkTheme = darkTheme, colorScheme = couiColors(darkTheme)) {
+        CouiTheme(darkTheme = darkMode, colorScheme = couiColors(darkMode)) {
             val backdrop = rememberCouiBackdrop()
-            val bg = if (darkTheme) Color(0xFF100F0D) else Color(0xFFF6F0EA)
+            val bg = if (darkMode) Color(0xFF100F0D) else Color(0xFFF6F0EA)
             val items = listOf(
                 CouiNavigationItem("车控", CouiIcons.Filled.GridSliders),
                 CouiNavigationItem("状态", CouiIcons.Filled.Battery),
