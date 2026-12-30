@@ -32,7 +32,7 @@ import {
   type StatusView,
 } from './vehicle-summary';
 
-export type TabKey = 'control' | 'status' | 'settings';
+export type TabKey = 'control' | 'status' | 'assistant' | 'settings';
 
 /**
  * 物理键帽的按压/禁用透明度。
@@ -201,6 +201,7 @@ export function OfflineBanner({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+// 本 fork 隐藏助手入口（代码保留以便同步上游）：底栏由原生 COUI 悬浮栏接管，仅三页。
 const TABS: Array<{ key: TabKey; label: string; icon: IconName }> = [
   { key: 'control', label: '车控', icon: 'tune' },
   { key: 'status', label: '状态', icon: 'analytics' },

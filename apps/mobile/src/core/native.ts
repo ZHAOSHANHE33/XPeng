@@ -361,3 +361,38 @@ export function onWatchStatus(cb: (status: WatchNativeStatus) => void): () => vo
   );
   return () => sub.remove();
 }
+
+// ── COUI 悬浮底栏（原生 Compose NavigationBar ↔ RN Tab 双向同步） ──
+const couiNavModule = NativeModules.CouiNav as
+  | {
+      setSelectedTab(index: number): void;
+      setDarkTheme(dark: boolean): void;
+      setVisible(visible: boolean): void;
+    }
+  | undefined;
+
+const couiNavEmitter = couiNavModule ? new NativeEventEmitter(couiNavModule) : null;
+
+export const couiNav = {
+  available: !!couiNavModule,
+  setSelectedTab: (index: number) => couiNavModule?.setSelectedTab(index),
+  setDarkTheme: (dark: boolean) => couiNavModule?.setDarkTheme(dark),
+  setVisible: (visible: boolean) => couiNavModule?.setVisible(visible),
+  onTabSelected(cb: (index: number) => void): () => void {
+    if (!couiNavEmitter) return () => {};
+    const sub = couiNavEmitter.addListener('coui:tab-selected', (e: { index?: number }) => {
+      if (typeof e?.index === 'number') cb(e.index);
+    });
+    return () => sub.remove();
+  },
+  onToggleTheme(cb: () => void): () => void {
+    if (!couiNavEmitter) return () => {};
+    const sub = couiNavEmitter.addListener('coui:toggle-theme', () => cb());
+    return () => sub.remove();
+  },
+  onRefresh(cb: () => void): () => void {
+    if (!couiNavEmitter) return () => {};
+    const sub = couiNavEmitter.addListener('coui:refresh', () => cb());
+    return () => sub.remove();
+  },
+};

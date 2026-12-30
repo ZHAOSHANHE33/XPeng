@@ -17,6 +17,8 @@ export const StorageKey = {
   deviceId: 'device.id',
   lastRefresh: 'session.lastRefresh',
   theme: 'ui.theme',
+  /** 字体模式（'system' 默认系统自带 / 'upstream' 上游自带字体）。 */
+  fontMode: 'ui.fontMode',
   quickCommands: 'ui.quickCommands',
   /** 桌面组件专用的四项快捷池（已过滤 App-only/不支持项并补齐）；缺失时组件回退 `quickCommands`。 */
   widgetQuickCommands: 'ui.widgetQuickCommands',

@@ -7,6 +7,7 @@ import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 import com.logiconsole.xpcarinfo.bridge.AdbShareInbox
+import com.logiconsole.xpcarinfo.bridge.CouiNavModule
 
 class MainActivity : ReactActivity() {
 
@@ -31,6 +32,7 @@ class MainActivity : ReactActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     AdbShareInbox.handleIntent(this, intent)
+    CouiNavModule.attach(this)
   }
 
   /**

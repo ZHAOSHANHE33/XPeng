@@ -36,7 +36,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
 
       # ubuntu runner 自带 Android SDK（ANDROID_SDK_ROOT 已设好），只需补 build.gradle
       # 要求而 runner 没预装的三个包。不引 android-actions/setup-android：它会在新版
@@ -47,7 +47,7 @@ jobs:
           SDKMGR=$(ls -d "$ANDROID_SDK_ROOT"/cmdline-tools/*/bin/sdkmanager | head -1)
           echo "sdkmanager: $SDKMGR"
           yes | "$SDKMGR" --licenses > /dev/null
-          "$SDKMGR" --install "ndk;27.1.12297006" "build-tools;37.0.0" "platforms;android-37.0"
+          "$SDKMGR" --install "ndk;27.1.12297006" "build-tools;37.0.0" "platforms;android-37.2"
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.1.12297006" >> "$GITHUB_ENV"
 
       - run: pnpm install --frozen-lockfile

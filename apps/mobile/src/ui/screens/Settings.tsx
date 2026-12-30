@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { UserProfile, Vehicle } from '@xpeng/protocol/src/vehicles';
+import type { AiConfigSummary } from '@xpeng/protocol/src/ai-contracts';
 import { vehicleModelLabel } from '@xpeng/protocol/src/vehicle-model';
 import { DIAGNOSTIC_PRIVACY_NOTE } from '@xpeng/protocol/src/diagnostic-log';
 import {
@@ -28,6 +29,11 @@ const THEME_OPTIONS: Array<{ key: ThemeMode; label: string }> = [
   { key: 'system', label: '跟随系统' },
   { key: 'light', label: '浅色' },
   { key: 'dark', label: '深色' },
+];
+
+const FONT_OPTIONS: Array<{ key: 'system' | 'upstream'; label: string }> = [
+  { key: 'system', label: '系统字体' },
+  { key: 'upstream', label: '上游字体' },
 ];
 
 /**
@@ -79,6 +85,9 @@ export function SettingsScreen(props: {
   mqttExpireAt: number | null;
   theme: ThemeMode;
   onThemeChange: (m: ThemeMode) => void;
+  /** 字体模式：默认系统自带，可选上游自带字体（图标字体始终保留）。 */
+  fontMode: 'system' | 'upstream';
+  onFontModeChange: (m: 'system' | 'upstream') => void;
   onReconnect: () => void;
   onLogout: () => void;
   versionName: string;
@@ -161,6 +170,10 @@ export function SettingsScreen(props: {
   onWatchGatewayChange: (enabled: boolean) => void;
   /** 打开「车机应用安装（ADB）」全流程界面（全车型可见）。 */
   onOpenAdbPush: () => void;
+  /** AI 车控助手模型配置摘要（Issue #37）：展示模型名与思考强度。 */
+  aiConfigSummary: AiConfigSummary;
+  /** 打开 AI 模型配置弹窗。 */
+  onOpenAiConfig: () => void;
 }): React.JSX.Element {
   const {
     bottomInset,
@@ -173,6 +186,8 @@ export function SettingsScreen(props: {
     mqttExpireAt,
     theme,
     onThemeChange,
+    fontMode,
+    onFontModeChange,
     onReconnect,
     onLogout,
     versionName,
@@ -231,6 +246,8 @@ export function SettingsScreen(props: {
     watchGatewayConnection,
     onWatchGatewayChange,
     onOpenAdbPush,
+    aiConfigSummary,
+    onOpenAiConfig,
   } = props;
   const palette = usePalette();
   // 车辆档案 / 账号详情默认收起（低频字段不占首屏），可展开查看完整信息。
@@ -600,6 +617,38 @@ export function SettingsScreen(props: {
         </Card>
 
         <Card>
+          <View className="px-3 py-2.5 border-b border-outline-variant">
+            <Text className="text-[14px] font-body text-on-surface">界面字体</Text>
+            <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">
+              默认系统自带（ColorOS 字体）；切换后即时生效
+            </Text>
+          </View>
+          <View className="p-3">
+            <View className="bg-surface-dim border border-ink p-1 flex-row gap-1">
+              {FONT_OPTIONS.map((option) => {
+                const selected = fontMode === option.key;
+                return (
+                  <Pressable
+                    key={option.key}
+                    onPress={() => onFontModeChange(option.key)}
+                    className="flex-1 min-h-[44px] items-center justify-center border active:translate-y-[1px]"
+                    style={{
+                      backgroundColor: selected ? palette.ink : palette['surface-container-low'],
+                      borderColor: selected ? palette.ink : palette['outline-variant'],
+                    }}>
+                    <Text
+                      className="text-[11px] font-label"
+                      style={{ color: selected ? palette['inverse-on-surface'] : palette['on-surface'] }}>
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </Card>
+
+        <Card>
           <View className="flex-row items-center justify-between px-3 py-2.5 border-b border-outline-variant min-h-[44px]">
             <View className="flex-1 pr-3">
               <Text className="text-[14px] font-body text-on-surface">手表遥控</Text>
@@ -643,6 +692,7 @@ export function SettingsScreen(props: {
           </Pressable>
         </Card>
 
+        {/* 本 fork 隐藏助手入口：保留 AI 配置代码，仅不展示入口以便同步上游 */}
       </Group>
 
       {/* 车辆档案与账户：低频字段收进「详情」，首屏不占满 */}
@@ -1184,14 +1234,16 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View className="mb-5">
       <SectionLabel>{label}</SectionLabel>
-      <View className="gap-2">{children}</View>
+      <View className="gap-3">{children}</View>
     </View>
   );
 }
 
 function Card({ children }: { children: ReactNode }) {
   return (
-    <View className="bg-surface-container-high border border-outline-variant">{children}</View>
+    <View className="bg-surface-container-high border border-outline-variant rounded-[24px] overflow-hidden">
+      {children}
+    </View>
   );
 }
 

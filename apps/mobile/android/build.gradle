@@ -1,20 +1,24 @@
 buildscript {
     ext {
         buildToolsVersion = "37.0.0"
-        minSdkVersion = 26
-        compileSdkVersion = 37
+        // COUI-Kit 17.0.2 AAR 声明 minSdk 31 / minCompileSdk 37.1 / minAgp 9.1.0，
+        // 与库 manifest 合并检查保持一致，不使用 overrideLibrary 绕过。
+        minSdkVersion = 31
+        compileSdkVersion = "37.2"
         ndkVersion = "27.1.12297006"
         targetSdkVersion = 36
-        kotlinVersion = "2.2.0"
+        kotlinVersion = "2.4.20"
+        agpVersion = "9.4.1"
     }
     repositories {
         google()
         mavenCentral()
     }
     dependencies {
-        classpath("com.android.tools.build:gradle")
+        classpath("com.android.tools.build:gradle:$agpVersion")
         classpath("com.facebook.react:react-native-gradle-plugin")
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion")
+        classpath("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:$kotlinVersion")
     }
 }
 

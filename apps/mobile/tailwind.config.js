@@ -77,12 +77,13 @@ module.exports = {
         'accent-ink': 'var(--c-accent-ink)',
       },
       fontFamily: {
-        // C1 铝面板：标题/数值 Space Grotesk、正文 Plus Jakarta Sans、标签 Space Mono
-        headline: ['SpaceGrotesk'],
-        display: ['SpaceGrotesk'],
-        label: ['SpaceMono'],
-        body: ['PlusJakartaSans'],
-        mono: ['SpaceMono'],
+        // 默认系统自带字体（ColorOS 上即 OPPO Sans）；设置页可切回上游自带字体。
+        // icon 保留 MaterialSymbols：所有图标字形由它渲染，不能替换。
+        headline: ['var(--font-headline)'],
+        display: ['var(--font-display)'],
+        label: ['var(--font-label)'],
+        body: ['var(--font-body)'],
+        mono: ['var(--font-mono)'],
         icon: ['MaterialSymbols'],
       },
       fontSize: {
@@ -109,14 +110,15 @@ module.exports = {
         'label-mono': ['11px', { lineHeight: '14px', letterSpacing: '0.06em', fontWeight: '400' }],
       },
       borderRadius: {
-        DEFAULT: '0.25rem',
-        lg: '0.5rem',
-        xl: '0.75rem',
-        '2xl': '1.375rem',
-        '3xl': '1.75rem',
+        // COUI 凝光圆角语言：全局收敛在配置文件，上游新增页面自动继承。
+        DEFAULT: '20px',
+        lg: '24px',
+        xl: '26px',
+        '2xl': '28px',
+        '3xl': '32px',
         full: '9999px',
         card: '28px',
-        box: '22px',
+        box: '24px',
       },
       spacing: {
         gutter: '1rem',

@@ -20,6 +20,24 @@ export { resolveScheme } from './theme-store';
 const LIGHT_VARS = toVars(LIGHT_COLORS);
 const DARK_VARS = toVars(DARK_COLORS);
 
+/** 字体模式：默认系统自带（ColorOS 上即 OPPO Sans），可选上游自带字体。 */
+export type FontMode = 'system' | 'upstream';
+
+const SYSTEM_FONT_VARS = {
+  '--font-headline': 'System',
+  '--font-display': 'System',
+  '--font-body': 'System',
+  '--font-label': 'System',
+  '--font-mono': 'System',
+};
+const UPSTREAM_FONT_VARS = {
+  '--font-headline': 'SpaceGrotesk',
+  '--font-display': 'SpaceGrotesk',
+  '--font-body': 'PlusJakartaSans',
+  '--font-label': 'SpaceMono',
+  '--font-mono': 'SpaceMono',
+};
+
 /**
  * 根节点用的 style：把对应的一套变量注入进去。
  *
@@ -27,12 +45,42 @@ const DARK_VARS = toVars(DARK_COLORS);
  * NativeWind 把变量元数据挂在 WeakMap 上，键就是这个对象的引用，`{ ...vars }`
  * 会得到一个空对象，所有 `--c-*` 变量随之消失（表现为全页面无配色、边框变黑）。
  */
-export function themeVars(scheme: Scheme) {
-  return scheme === 'dark' ? DARK_STYLE : LIGHT_STYLE;
+export function themeVars(scheme: Scheme, fontMode: FontMode = 'system') {
+  if (scheme === 'dark') return fontMode === 'upstream' ? DARK_UPSTREAM_STYLE : DARK_SYSTEM_STYLE;
+  return fontMode === 'upstream' ? LIGHT_UPSTREAM_STYLE : LIGHT_SYSTEM_STYLE;
 }
 
-const LIGHT_STYLE = vars(LIGHT_VARS);
-const DARK_STYLE = vars(DARK_VARS);
+const LIGHT_SYSTEM_STYLE = vars({ ...LIGHT_VARS, ...SYSTEM_FONT_VARS });
+const DARK_SYSTEM_STYLE = vars({ ...DARK_VARS, ...SYSTEM_FONT_VARS });
+const LIGHT_UPSTREAM_STYLE = vars({ ...LIGHT_VARS, ...UPSTREAM_FONT_VARS });
+const DARK_UPSTREAM_STYLE = vars({ ...DARK_VARS, ...UPSTREAM_FONT_VARS });
+
+let fontMode: FontMode = 'system';
+const fontListeners = new Set<() => void>();
+let fontLoaded = false;
+const ensureFontLoaded = () => {
+  if (fontLoaded) return;
+  fontLoaded = true;
+  native.storageGet(StorageKey.fontMode)
+    .then((saved) => {
+      if (saved === 'system' || saved === 'upstream') {
+        fontMode = saved;
+        for (const l of fontListeners) l();
+      }
+    })
+    .catch(() => {});
+};
+const getFontMode = () => fontMode;
+const subscribeFont = (listener: () => void) => {
+  ensureFontLoaded();
+  fontListeners.add(listener);
+  return () => fontListeners.delete(listener);
+};
+const setFontMode = (next: FontMode) => {
+  fontMode = next;
+  native.storageSet(StorageKey.fontMode, next).catch(() => {});
+  for (const l of fontListeners) l();
+};
 
 const store = createThemeStore({
   getSystemScheme: () => (Appearance.getColorScheme() === 'dark' ? 'dark' : 'light'),
@@ -65,4 +113,9 @@ export function useScheme(): Scheme {
 export function usePalette() {
   const scheme = useSyncExternalStore(store.subscribe, store.getScheme);
   return scheme === 'dark' ? DARK_COLORS : LIGHT_COLORS;
+}
+
+/** 当前字体模式与切换函数（默认系统字体，可选上游自带字体）。 */
+export function useFontMode(): [FontMode, (mode: FontMode) => void] {
+  return [useSyncExternalStore(subscribeFont, getFontMode), setFontMode];
 }
