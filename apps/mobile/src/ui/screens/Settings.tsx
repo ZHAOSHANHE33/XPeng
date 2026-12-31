@@ -378,7 +378,7 @@ export function SettingsScreen(props: {
 
           {bleKeyTier === 'theoretical' ? (
             <>
-              <View className="px-3 py-3 border-b border-outline-variant bg-surface-container-low min-h-[44px]">
+              <View className="px-3 py-3 border-b border-outline-variant bg-surface-container min-h-[44px]">
                 <Text className="text-[11px] font-body text-on-surface-variant">
                   当前车型为理论兼容（未实车验证）。若蓝牙控车异常，可导出诊断日志反馈开发者，或随时关闭本车蓝牙改走纯云端。
                 </Text>
@@ -573,13 +573,13 @@ export function SettingsScreen(props: {
               <Keycap
                 onPress={onOpenBatterySettings}
                 accessibilityLabel="打开电池优化设置"
-                className="flex-1 min-h-[44px] rounded bg-surface-container-low items-center justify-center">
+                className="flex-1 min-h-[44px] rounded bg-surface-container items-center justify-center">
                 <Text className="text-[11px] font-label text-on-surface">电池优化</Text>
               </Keycap>
               <Keycap
                 onPress={onOpenAppDetails}
                 accessibilityLabel="打开应用详情与自启动设置"
-                className="flex-1 min-h-[44px] rounded bg-surface-container-low items-center justify-center">
+                className="flex-1 min-h-[44px] rounded bg-surface-container items-center justify-center">
                 <Text className="text-[11px] font-label text-on-surface">应用详情 / 自启动</Text>
               </Keycap>
             </View>
@@ -591,7 +591,7 @@ export function SettingsScreen(props: {
                 <Keycap
                   onPress={onOpenAllFilesSettings}
                   accessibilityLabel="打开所有文件访问权限设置"
-                  className="mt-2 min-h-[44px] rounded bg-surface-container-low items-center justify-center">
+                  className="mt-2 min-h-[44px] rounded bg-surface-container items-center justify-center">
                   <Text className="text-[11px] font-label text-on-surface">所有文件访问权限</Text>
                 </Keycap>
               </View>
@@ -608,21 +608,20 @@ export function SettingsScreen(props: {
             <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">切换后即时生效</Text>
           </View>
           <View className="p-3">
-            <View className="bg-surface-dim border border-ink p-1 flex-row gap-1">
+            <View className="bg-surface-container p-1 flex-row gap-1 rounded-full">
               {THEME_OPTIONS.map((option) => {
                 const selected = theme === option.key;
                 return (
                   <Pressable
                     key={option.key}
                     onPress={() => onThemeChange(option.key)}
-                    className="flex-1 min-h-[44px] items-center justify-center border active:translate-y-[1px]"
+                    className="flex-1 min-h-[44px] items-center justify-center rounded-full active:opacity-80"
                     style={{
-                      backgroundColor: selected ? palette.ink : palette['surface-container-low'],
-                      borderColor: selected ? palette.ink : palette['outline-variant'],
+                      backgroundColor: selected ? palette.primary : 'transparent',
                     }}>
                     <Text
                       className="text-[11px] font-label"
-                      style={{ color: selected ? palette['inverse-on-surface'] : palette['on-surface'] }}>
+                      style={{ color: selected ? palette['on-primary'] : palette['on-surface'] }}>
                       {option.label}
                     </Text>
                   </Pressable>
@@ -640,21 +639,20 @@ export function SettingsScreen(props: {
             </Text>
           </View>
           <View className="p-3">
-            <View className="bg-surface-dim border border-ink p-1 flex-row gap-1">
+            <View className="bg-surface-container p-1 flex-row gap-1 rounded-full">
               {FONT_OPTIONS.map((option) => {
                 const selected = fontMode === option.key;
                 return (
                   <Pressable
                     key={option.key}
                     onPress={() => onFontModeChange(option.key)}
-                    className="flex-1 min-h-[44px] items-center justify-center border active:translate-y-[1px]"
+                    className="flex-1 min-h-[44px] items-center justify-center rounded-full active:opacity-80"
                     style={{
-                      backgroundColor: selected ? palette.ink : palette['surface-container-low'],
-                      borderColor: selected ? palette.ink : palette['outline-variant'],
+                      backgroundColor: selected ? palette.primary : 'transparent',
                     }}>
                     <Text
                       className="text-[11px] font-label"
-                      style={{ color: selected ? palette['inverse-on-surface'] : palette['on-surface'] }}>
+                      style={{ color: selected ? palette['on-primary'] : palette['on-surface'] }}>
                       {option.label}
                     </Text>
                   </Pressable>
@@ -734,12 +732,12 @@ export function SettingsScreen(props: {
               <HairlineRow label="令牌剩余时间" value={formatSpan(session.expiresAt - Date.now())} last />
             </View>
           ) : null}
-          <View className="flex-row items-center justify-between px-3 py-2.5 border-t border-outline-variant bg-surface-dim">
+          <View className="flex-row items-center justify-between px-3 py-2.5 border-t border-outline-variant bg-surface-container">
             <Text className="text-[11px] font-label text-on-surface-variant">退出后需重新登录</Text>
             <Keycap
               onPress={onLogout}
               accessibilityLabel="退出登录"
-              className="min-h-[44px] px-3.5 rounded bg-surface-container-low items-center justify-center">
+              className="min-h-[44px] px-3.5 rounded bg-surface-container items-center justify-center">
               <Text className="text-[11px] font-label text-on-surface">退出登录</Text>
             </Keycap>
           </View>
@@ -854,7 +852,7 @@ export function SettingsScreen(props: {
               onPress={onSaveLog}
               disabled={logBusy}
               accessibilityLabel="保存到下载目录"
-              className="flex-1 min-h-[44px] rounded bg-surface-container-low items-center justify-center">
+              className="flex-1 min-h-[44px] rounded bg-surface-container items-center justify-center">
               <Text className="text-[11px] font-label text-on-surface">保存到下载目录</Text>
             </Keycap>
           </View>
@@ -866,7 +864,7 @@ export function SettingsScreen(props: {
               onPress={onClearLog}
               disabled={logBusy}
               accessibilityLabel="清空日志"
-              className="min-h-[44px] px-3.5 rounded bg-surface-container-low items-center justify-center">
+              className="min-h-[44px] px-3.5 rounded bg-surface-container items-center justify-center">
               <Text className="text-[11px] font-label text-on-surface">清空日志</Text>
             </Keycap>
           </View>
@@ -891,12 +889,12 @@ export function SettingsScreen(props: {
             label="MQTT 凭据剩余"
             value={mqttExpireAt === null ? '—' : formatSpan(Math.max(0, mqttExpireAt - Date.now()))}
           />
-          <View className="flex-row items-center justify-between px-3 py-2.5 bg-surface-dim">
+          <View className="flex-row items-center justify-between px-3 py-2.5 bg-surface-container">
             <Text className="text-[11px] font-label text-on-surface-variant">遥测链路</Text>
             <Keycap
               onPress={onReconnect}
               accessibilityLabel="重新连接"
-              className="min-h-[44px] px-3.5 rounded bg-surface-container-low items-center justify-center">
+              className="min-h-[44px] px-3.5 rounded bg-surface-container items-center justify-center">
               <Text className="text-[11px] font-label text-on-surface">重新连接</Text>
             </Keycap>
           </View>
@@ -960,11 +958,10 @@ export function SettingsScreen(props: {
                   accessibilityLabel="查看更新日志"
                   className="flex-1 min-h-[44px] px-3 items-center justify-center"
                   style={{
-                    backgroundColor: palette['surface-container-high'],
+                    backgroundColor: palette['surface-container'],
                     borderWidth: 1,
-                    borderColor: palette['on-surface'],
-                    borderBottomWidth: 3,
-                    borderBottomColor: palette['on-surface'],
+                    borderColor: palette['outline-variant'],
+                    borderRadius: 24,
                   }}>
                   <Text className="text-[13px] font-label font-semibold text-on-surface">查看更新日志</Text>
                 </Pressable>
@@ -976,7 +973,8 @@ export function SettingsScreen(props: {
                       gap: 6,
                       backgroundColor: palette['primary-container'],
                       borderWidth: 1,
-                      borderColor: palette.primary,
+                      borderColor: palette['primary-container'],
+                      borderRadius: 24,
                       opacity: 0.8,
                     }}>
                     <SpinnerIcon size={14} color={palette['on-primary-container']} />
@@ -994,9 +992,8 @@ export function SettingsScreen(props: {
                     style={{
                       backgroundColor: palette.primary,
                       borderWidth: 1,
-                      borderColor: palette['on-surface'],
-                      borderBottomWidth: 3,
-                      borderBottomColor: palette['on-surface'],
+                      borderColor: palette.primary,
+                      borderRadius: 24,
                     }}>
                     <Text className="text-[13px] font-label font-semibold text-on-primary">立即更新</Text>
                   </Pressable>
@@ -1010,7 +1007,7 @@ export function SettingsScreen(props: {
                   {updateStatusText(update)}
                 </Text>
                 {update.kind === 'downloading' ? (
-                  <View className="mt-2 h-1.5 bg-surface-dim border border-outline-variant overflow-hidden">
+                  <View className="mt-2 h-1.5 bg-surface-container border border-outline-variant rounded-full overflow-hidden">
                     <View
                       className="h-full bg-accent"
                       style={{
@@ -1257,7 +1254,7 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 
 function Card({ children }: { children: ReactNode }) {
   return (
-    <View className="bg-surface-container-high border border-outline-variant rounded-[24px] overflow-hidden">
+    <View className="bg-surface border border-outline-variant rounded-card overflow-hidden">
       {children}
     </View>
   );
@@ -1328,7 +1325,7 @@ function UpdateButton({
 }) {
   if (update.kind === 'checking' || update.kind === 'downloading' || update.kind === 'installing') {
     return (
-      <Keycap disabled className="min-h-[44px] px-3.5 rounded bg-surface-container-low items-center justify-center">
+      <Keycap disabled className="min-h-[44px] px-3.5 rounded bg-surface-container items-center justify-center">
         <SpinnerIcon size={12} className="text-on-surface" />
       </Keycap>
     );
@@ -1347,7 +1344,7 @@ function UpdateButton({
     <Keycap
       onPress={onCheck}
       accessibilityLabel={update.kind === 'failed' ? '重试' : '检查更新'}
-      className="min-h-[44px] px-3.5 rounded bg-surface-container-low items-center justify-center">
+      className="min-h-[44px] px-3.5 rounded bg-surface-container items-center justify-center">
       <Text className="text-[11px] font-label text-on-surface">
         {update.kind === 'failed' ? '重试' : '检查更新'}
       </Text>

@@ -397,12 +397,15 @@ export function HardwareSwitch({
       style={disabled ? { opacity: 0.4 } : undefined}
       className="min-h-[44px] justify-center pl-2">
       <View
-        className="w-12 h-6 border border-ink p-0.5 flex-row items-center"
+        className="w-12 h-7 rounded-full p-[3px] flex-row items-center"
         style={{
-          backgroundColor: value ? palette['secondary-container'] : palette['surface-dim'],
+          backgroundColor: value ? palette.primary : palette['surface-container-highest'],
           justifyContent: value ? 'flex-end' : 'flex-start',
         }}>
-        <View className="w-5 h-full bg-surface-container-low border border-ink" />
+        <View
+          className="w-[22px] h-[22px] rounded-full"
+          style={{ backgroundColor: palette['on-primary'] }}
+        />
       </View>
     </Pressable>
   );

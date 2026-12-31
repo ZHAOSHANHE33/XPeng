@@ -198,7 +198,7 @@ function ChargeLimitCard({ layout }: { layout: ChargeGaugeLayout }) {
               top: 0,
               bottom: 0,
               width: `${socPct}%`,
-              backgroundColor: palette.ink,
+              backgroundColor: palette.accent,
             }}
             testID="status-charge-fill"
           />
@@ -290,7 +290,7 @@ function SpecRow({ label, value, last }: { label: string; value: string; last?: 
   const palette = usePalette();
   return (
     <View
-      className="flex-row items-center justify-between py-2"
+      className="flex-row items-center justify-between px-3 py-2.5"
       style={last ? undefined : { borderBottomWidth: 1, borderBottomColor: palette['outline-variant'] }}>
       <Text className="text-[12px] font-body text-on-surface-variant flex-shrink">{label}</Text>
       <Text
@@ -336,27 +336,27 @@ function Wireframe() {
     <View style={{ width: 112, height: 176 }}>
       {/* 车身 */}
       <View
-        className="absolute border border-ink bg-surface-container"
+        className="absolute border border-outline bg-surface-container"
         style={{ left: 22, right: 22, top: 10, bottom: 10, borderRadius: 24 }}
       />
       {/* 前后风挡 */}
-      <View className="absolute border border-ink bg-inset" style={{ left: 29, right: 29, top: 38, height: 22 }} />
-      <View className="absolute border border-ink bg-inset" style={{ left: 29, right: 29, top: 118, height: 22 }} />
+      <View className="absolute border border-outline bg-inset" style={{ left: 29, right: 29, top: 38, height: 22 }} />
+      <View className="absolute border border-outline bg-inset" style={{ left: 29, right: 29, top: 118, height: 22 }} />
       {/* 车顶 */}
-      <View className="absolute border border-ink" style={{ left: 34, right: 34, top: 62, height: 54 }} />
+      <View className="absolute border border-outline" style={{ left: 34, right: 34, top: 62, height: 54 }} />
       {/* 中轴虚线 */}
       <View
-        className="absolute border-l border-ink"
+        className="absolute border-l border-outline"
         style={{ left: 56, top: 16, height: 146, borderStyle: 'dashed', opacity: 0.5 }}
       />
       {/* 轮子 */}
-      <View className="absolute border border-ink bg-surface-variant" style={{ left: 12, top: 28, width: 9, height: 28 }} />
-      <View className="absolute border border-ink bg-surface-variant" style={{ right: 12, top: 28, width: 9, height: 28 }} />
-      <View className="absolute border border-ink bg-surface-variant" style={{ left: 12, bottom: 28, width: 9, height: 28 }} />
-      <View className="absolute border border-ink bg-surface-variant" style={{ right: 12, bottom: 28, width: 9, height: 28 }} />
+      <View className="absolute border border-outline bg-surface-variant" style={{ left: 12, top: 28, width: 9, height: 28 }} />
+      <View className="absolute border border-outline bg-surface-variant" style={{ right: 12, top: 28, width: 9, height: 28 }} />
+      <View className="absolute border border-outline bg-surface-variant" style={{ left: 12, bottom: 28, width: 9, height: 28 }} />
+      <View className="absolute border border-outline bg-surface-variant" style={{ right: 12, bottom: 28, width: 9, height: 28 }} />
       {/* 后视镜 */}
-      <View className="absolute border border-ink bg-inset" style={{ left: 14, top: 56, width: 8, height: 7 }} />
-      <View className="absolute border border-ink bg-inset" style={{ right: 14, top: 56, width: 8, height: 7 }} />
+      <View className="absolute border border-outline bg-inset" style={{ left: 14, top: 56, width: 8, height: 7 }} />
+      <View className="absolute border border-outline bg-inset" style={{ right: 14, top: 56, width: 8, height: 7 }} />
     </View>
   );
 }
@@ -508,20 +508,22 @@ export function StatusScreen({
 
         <ChargeLimitCard layout={gauge} />
 
-        <View className="mt-3 border-t border-outline-variant">
-          <SpecRow label="快充口状态" value={portText(charge?.fast_charge_port_status)} />
-          <SpecRow label="慢充口状态" value={portText(charge?.slow_charge_port_status)} />
-          <SpecRow label="预计充满" value={minutes(charge?.time_to_complete_charge_min)} />
-          <SpecRow
-            label="预约充电"
-            value={
-              charge?.reserve_charge_start_time === undefined ||
-              charge.reserve_charge_start_time === ''
-                ? '未设置'
-                : charge.reserve_charge_start_time
-            }
-          />
-          <SpecRow label="电池保温" value={keepWarmText(charge?.battery_keep_warm_status)} last />
+        <View className="mt-3">
+          <Panel>
+            <SpecRow label="快充口状态" value={portText(charge?.fast_charge_port_status)} />
+            <SpecRow label="慢充口状态" value={portText(charge?.slow_charge_port_status)} />
+            <SpecRow label="预计充满" value={minutes(charge?.time_to_complete_charge_min)} />
+            <SpecRow
+              label="预约充电"
+              value={
+                charge?.reserve_charge_start_time === undefined ||
+                charge.reserve_charge_start_time === ''
+                  ? '未设置'
+                  : charge.reserve_charge_start_time
+              }
+            />
+            <SpecRow label="电池保温" value={keepWarmText(charge?.battery_keep_warm_status)} last />
+          </Panel>
         </View>
       </View>
 
@@ -611,7 +613,7 @@ export function StatusScreen({
           right={<Text className="text-[11px] font-label text-on-surface-variant">GNSS</Text>}>
           定位与行驶遥测
         </SectionLabel>
-        <View className="border-t border-outline-variant">
+        <Panel>
           <SpecRow
             label="经纬度"
             value={
@@ -630,7 +632,7 @@ export function StatusScreen({
           />
           <SpecRow label="坐标系" value={coordText(drive?.coordType)} />
           <SpecRow label="电源状态" value={powerText(power?.car_power_state)} last />
-        </View>
+        </Panel>
       </View>
 
       <View>
@@ -638,7 +640,7 @@ export function StatusScreen({
           right={<Text className="text-[11px] font-label text-on-surface-variant">SYS-REG</Text>}>
           低频只读状态
         </SectionLabel>
-        <View className="border-t border-outline-variant">
+        <Panel>
           {sysRows.map((row, index) => (
             <SpecRow
               key={row.label}
@@ -647,7 +649,7 @@ export function StatusScreen({
               last={index === sysRows.length - 1}
             />
           ))}
-        </View>
+        </Panel>
       </View>
     </ScreenScroll>
   );
@@ -656,7 +658,7 @@ export function StatusScreen({
 function TireCell({ label, value, right }: { label: string; value: string; right?: boolean }) {
   return (
     <View
-      className="bg-surface-dim border border-outline-variant p-2"
+      className="bg-surface-container rounded-box p-2"
       style={{ alignItems: right ? 'flex-end' : 'flex-start' }}>
       <Text className="text-[11px] font-label text-on-surface-variant">{label}</Text>
       <Text className="text-[13px] font-label font-bold text-on-surface tabular-nums mt-0.5">
