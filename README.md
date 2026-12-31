@@ -211,6 +211,8 @@ pixi run -e rev python scripts/renew.py auto
   - `XP_RELEASE_KEY_ALIAS`：密钥别名
   - `XP_RELEASE_KEY_PASSWORD`：密钥密码
 - **产物命名**：自动重命名为 `xpcarinfo-<version>-arm64-v8a.apk`、`xpcarinfo-<version>-armeabi-v7a.apk` 与 `xpcarinfo-<version>-universal.apk`，供应用内更新按设备主 ABI 精准拉取。
+- **历史版本保留**：本仓库的 Release 不再清理旧版本，历史包全部保留便于回退；应用内检查更新始终取最新正式版。
+- **类型检查门禁**：发版前会运行 `tsc --noEmit`（`Typecheck mobile`），拦截「导入不存在的导出 / 引用已删除变量」这类打包阶段不报错、装机才崩的运行时问题。
 
 ---
 
@@ -224,6 +226,44 @@ pixi run -e rev python scripts/renew.py auto
 - [`docs/research/xpeng-mqtt-command-candidates.md`](docs/research/xpeng-mqtt-command-candidates.md) —— 云端 MQTT 指令候选清单与跨来源核对
 - [`docs/research/mijia-integration.md`](docs/research/mijia-integration.md) —— 自研车控接入米家的可行路径评估
 - [`watch/README.md`](watch/README.md) —— 小米手表 Watch Gateway（Vela 快应用 + XMS Wearable SDK 手机桥）的构建、签名与限制说明
+
+---
+
+## 上游项目与致谢
+
+本仓库是 [dale0525/XPeng](https://github.com/dale0525/XPeng) 的个人维护 fork，协议逆向、客户端主体、车型能力适配与文档体系都来自上游作者与社区贡献者的工作，感谢上游以 MIT 协议开源。也感谢所有提交车型体检报告、Issue 与实车验证反馈的车友。
+
+界面设计语言参考了 [ItosEO/COUI-Kit](https://github.com/ItosEO/COUI-Kit)（ColorOS 17 凝光视效 token），色板、圆角与组件形态按其规格复刻，感谢作者开源。
+
+配套的 LSPosed 旁听桥模块维护在独立仓库 [ZHAOSHANHE33/XPengLsposedBridge](https://github.com/ZHAOSHANHE33/XPengLsposedBridge)。
+
+---
+
+## 本仓库相对上游的改动
+
+本 fork 聚焦「旁听只读 + 界面重做」，与上游的差异如下：
+
+### LSPosed 旁听模式（只读）
+- 配合独立仓库的 LSPosed 模块「XPeng MQTT 旁听桥」，从官方 App 进程捕获当前 MQTT 账号密码，经显式广播 + Download 文件双通道交付本 App；旁听模式下不登录、不挤掉官方 App 会话，只订阅车况主题。
+- 无 VIN 时先建连订阅，再用首条车况帧自举 VIN；VIN 按账号持久化，加载页支持手动填写 17 位 VIN（格式校验，不校验 ISO 校验位）。
+- 凭据多通道读取（SharedPreferences 缓存 → Download 直读 → MediaStore → Provider）并校验有效期；设置页新增「所有文件访问权限」入口。
+- 模块侧修复加固壳导致的 hook 时机问题（延迟到 `Application.onCreate` / `Activity.onResume`），补齐包可见性与调试日志跨进程广播。
+
+### COUI 凝光设计语言
+- 正文三页（车控 / 状态 / 设置）按 COUI-Kit 17 原生色板重做：中性灰白底、纯白分组卡、强调蓝 `#0080FF`、统一 24px 圆角，深浅色同步适配。
+- 车控页电量区改为凝光能量卡：40px 主读数、充电状态胶囊、20 段圆角进度轨、剩余续航 / 电量 / 总里程三列指标。
+- 状态页合并为单张分组卡（三列指标、充电上限只读分段 80 / 90 / 100、五条 item 行），胎压改为 2×2 胶囊格并移除车身线框。
+- 设置页补齐行首图标、胶囊分段与胶囊开关；全局键帽描边统一 1px 语义色并跟随按钮圆角裁剪。
+- 悬浮底栏为纯 Compose 自绘半透明胶囊（`CouiNavModule`），挂载失败自动回退内置底栏；底栏配色保留暖金，与正文蓝白暂未统一。
+
+### 充电记录（本地）
+- 旁听模式拿不到官方云端充电订单，改为本地自动保存每次新的充电统计（按指纹去重，最多 300 条），汇总累计次数、累计电量、累计时长、累计增加续航与单次最大值。
+- 入口在底栏右侧按钮与「状态 → 上次充电统计 · 全部记录」。
+
+### 其他
+- 同步了上游 v0.24.x 的 AI 助手代码与隐私开关，但本 fork 隐藏助手入口（底栏保持车控 / 状态 / 设置三页），隐私开关默认全部关闭。
+- 发布包只保留 `arm64-v8a` 单架构；发布流水线新增 `Typecheck mobile` 门禁；历史 Release 全部保留不再清理。
+- 修复 v0.24.0 首屏闪退（`usePalette` 导入错源、`Keycap` 缺少主题变量）与 v0.24.4 键帽描边白框问题。
 
 ---
 

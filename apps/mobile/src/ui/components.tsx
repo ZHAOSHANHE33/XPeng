@@ -337,8 +337,10 @@ export function Keycap({
 }) {
   const scheme = useScheme();
   const [pressed, setPressed] = useState(false);
+  // 描边层不再自带 radius：外层按 className 的 rounded 裁剪，描边才会贴着实际圆角走，
+  // 避免 24px 圆角按钮上套一个 4px 方框（白框）。radius 仅保留给旧调用方做 API 兼容。
+  void radius;
   const overlayStyle: ViewStyle = {
-    borderRadius: radius,
     ...(borderColor ? { borderColor } : null),
     ...(borderBottomWidth !== undefined ? { borderBottomWidth } : null),
   };
@@ -357,7 +359,7 @@ export function Keycap({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      className={className}
+      className={`overflow-hidden ${className ?? ''}`}
       style={[
         keycapStyle(scheme, disabled),
         pressed ? { transform: [{ translateY: 1 }] } : null,
