@@ -108,16 +108,18 @@ module.exports = {
         'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '400' }],
         'label-badge': ['12px', { lineHeight: '14px', letterSpacing: '0.12em', fontWeight: '800' }],
         'label-mono': ['11px', { lineHeight: '14px', letterSpacing: '0.06em', fontWeight: '400' }],
+        // COUI 凝光主读数：40/44/700，靠字重与色阶建立层级而非超大字号。
+        'display-coui': ['40px', { lineHeight: '44px', letterSpacing: '-0.02em', fontWeight: '700' }],
       },
       borderRadius: {
-        // COUI 凝光圆角语言：全局收敛在配置文件，上游新增页面自动继承。
-        DEFAULT: '20px',
+        // CouiPageDefaults.shape = CouiShape(24.dp, 3f)：全站统一 24px 连续曲率。
+        DEFAULT: '24px',
         lg: '24px',
-        xl: '26px',
-        '2xl': '28px',
-        '3xl': '32px',
+        xl: '24px',
+        '2xl': '24px',
+        '3xl': '24px',
         full: '9999px',
-        card: '28px',
+        card: '24px',
         box: '24px',
       },
       spacing: {

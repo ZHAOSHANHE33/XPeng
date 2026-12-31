@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { SheetShell, SectionLabel } from '../components';
+import { SheetShell, SectionLabel, usePalette } from '../components';
 import {
   summarizeChargeHistory,
   type ChargingRecord,
@@ -53,6 +53,7 @@ export function ChargingHistorySheet({
   onClose: () => void;
   records: ChargingRecord[];
 }): React.JSX.Element {
+  const palette = usePalette();
   const s: ChargingSummary = summarizeChargeHistory(records);
   return (
     <SheetShell
@@ -70,7 +71,7 @@ export function ChargingHistorySheet({
         contentContainerClassName="p-4 gap-4"
         showsVerticalScrollIndicator={false}>
         {s.count === 0 ? (
-          <View className="border border-outline-variant bg-surface-container px-4 py-6">
+          <View className="rounded-card border border-outline-variant bg-surface px-4 py-6">
             <Text className="text-[14px] font-body text-on-surface text-center">还没有保存到充电记录</Text>
             <Text className="mt-2 text-[12px] font-body text-on-surface-variant text-center leading-5">
               每次车辆完成一次充电，车端只保留「最近一次」统计；本 App 刷新到新的完整充电统计后会自动保存到这里，多次充电后即可看到累计统计。
@@ -83,7 +84,7 @@ export function ChargingHistorySheet({
                 right={<Text className="text-[11px] font-label text-on-surface-variant">全部记录汇总</Text>}>
                 整体统计
               </SectionLabel>
-              <View className="border border-outline-variant bg-surface-container">
+              <View className="rounded-card border border-outline-variant bg-surface overflow-hidden">
                 <View className="flex-row border-b border-outline-variant">
                   <Cell label="充电次数" value={`${s.count} 次`} />
                   <Cell label="累计用电量" value={`${s.totalKwh.toFixed(1)} kWh`} />
@@ -108,7 +109,7 @@ export function ChargingHistorySheet({
                 right={<Text className="text-[11px] font-label text-on-surface-variant">最近在前</Text>}>
                 充电历史
               </SectionLabel>
-              <View className="border border-outline-variant bg-surface-container">
+              <View className="rounded-card border border-outline-variant bg-surface overflow-hidden">
                 {records.map((r, idx) => (
                   <View
                     key={r.id}
@@ -116,7 +117,7 @@ export function ChargingHistorySheet({
                     style={
                       idx === records.length - 1
                         ? undefined
-                        : { borderBottomWidth: 1, borderBottomColor: 'rgba(120,110,95,0.18)' }
+                        : { borderBottomWidth: 1, borderBottomColor: palette['outline-variant'] }
                     }>
                     <View className="flex-row items-center justify-between">
                       <Text className="text-[13px] font-label text-on-surface">

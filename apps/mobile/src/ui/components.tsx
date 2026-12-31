@@ -264,7 +264,7 @@ export function BottomNav({
 export function SectionLabel({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
     <View className="flex-row items-center justify-between mb-2">
-      <Text className="text-[11px] font-label text-on-surface-variant tracking-widest">{children}</Text>
+      <Text className="text-[12px] font-label text-on-surface-variant">{children}</Text>
       {right}
     </View>
   );
@@ -335,7 +335,6 @@ export function Keycap({
   borderBottomWidth?: number;
   testID?: string;
 }) {
-  const scheme = useScheme();
   const [pressed, setPressed] = useState(false);
   const overlayStyle: ViewStyle = {
     borderRadius: radius,
@@ -364,34 +363,12 @@ export function Keycap({
         style,
       ]}>
       {children}
-      {/* 边框用静态 className 画在独立图层：不受 NativeWind 对 style 的合并顺序影响。 */}
-      {disabled ? (
-        scheme === 'dark' ? (
-          <View
-            pointerEvents="none"
-            className="absolute inset-0 border border-dashed border-[#45433D]"
-            style={overlayStyle}
-          />
-        ) : (
-          <View
-            pointerEvents="none"
-            className="absolute inset-0 border border-dashed border-outline"
-            style={overlayStyle}
-          />
-        )
-      ) : scheme === 'dark' ? (
-        <View
-          pointerEvents="none"
-          className="absolute inset-0 border border-[#45433D] border-b-[3px] border-b-[#0A0A08]"
-          style={{ ...overlayStyle, borderTopColor: '#5C5950' }}
-        />
-      ) : (
-        <View
-          pointerEvents="none"
-          className="absolute inset-0 border border-outline border-b-[3px]"
-          style={overlayStyle}
-        />
-      )}
+      {/* COUI 凝光描边：统一 1px 语义色，不再用铝面板的 3px 硬底边与硬编码暗色。 */}
+      <View
+        pointerEvents="none"
+        className={`absolute inset-0 border ${disabled ? 'border-dashed border-outline' : 'border-outline-variant'}`}
+        style={overlayStyle}
+      />
     </Pressable>
   );
 }

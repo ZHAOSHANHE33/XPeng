@@ -9,7 +9,7 @@ import { usePalette, useScheme } from '../../core/theme';
 import { FeedbackBar, Keycap, ScreenScroll, SpinnerIcon } from '../components';
 import { Icon, type IconName } from '../icons';
 import { TEMP_PARK_COMMAND, useBleConnected, useCommandRunner, type CommandOutcome } from '../command-runner';
-import { fiveDoorText, windowPercent, batteryReadout, SOC_TICK_COUNT } from '../vehicle-summary';
+import { fiveDoorText, windowPercent, batteryReadout, SOC_TICK_COUNT, formatTotalMileage } from '../vehicle-summary';
 import { quickCommandId } from '../quick-dispatch';
 import { RemoteStartBanner } from '../remote-start-banner';
 import { TrunkConfirmSheet } from './TrunkConfirmSheet';
@@ -24,6 +24,8 @@ const DASH = '—';
  * 宁可多留一点，也不能让最后一行内容被固定层遮住。
  */
 const FEEDBACK_BAR_SLOT = 84;
+/** COUI 凝光能量轨段数：40 格细刻度收敛为 20 段圆角胶囊。 */
+const ENERGY_SEGMENTS = 20;
 
 const QUICK_META: Record<CustomCommandId, { label: string; icon: IconName }> = {
   doorLock: { label: '中控锁', icon: 'lock' },
@@ -174,7 +176,6 @@ export function ControlScreen(props: {
   const battery = batteryReadout(c);
   const socKnown = battery.known;
   const socText = battery.socText;
-  const socLine = battery.socLine;
   const charging = battery.charging;
   const range =
     status?.instant?.odometer?.avalible_driving_distance === undefined
@@ -182,6 +183,10 @@ export function ControlScreen(props: {
       : String(Math.round(status.instant.odometer.avalible_driving_distance));
   // 无电量不画任何格（而不是画 0 格）：与真实 0% 靠「整排放灰」区分（见下方刻度条）。
   const filledTicks = battery.filledTicks;
+  const filledSegments = socKnown
+    ? Math.round((filledTicks / SOC_TICK_COUNT) * ENERGY_SEGMENTS)
+    : 0;
+  const mileageText = formatTotalMileage(status?.instant?.odometer?.total_mileage)?.text ?? DASH;
 
   const lockText = locked ? '已锁止' : unlocked ? '已解锁' : DASH;
   const tailgateText =
@@ -339,58 +344,94 @@ export function ControlScreen(props: {
           </View>
           <View
             className="w-full h-px"
-            style={{ backgroundColor: scheme === 'dark' ? '#6B6860' : palette.ink }}
+            style={{ backgroundColor: palette['outline-variant'] }}
           />
         </View>
       ) : null}
 
-      {/* 续航与 40 格刻度 */}
-      <View className="pt-2.5 pb-1">
-        <View className="flex-row items-end justify-between">
+      {/* COUI 凝光能量卡：40px 主读数 + 充电状态胶囊 + 20 段进度轨 + 三列指标 */}
+      <View className="mt-2 rounded-card border border-outline-variant bg-surface p-4">
+        <View className="flex-row items-start justify-between">
           <View className="flex-row items-baseline gap-1">
-            <Text
-              className="text-on-surface font-headline font-bold tabular-nums"
-              style={{ fontSize: 76, lineHeight: 70, letterSpacing: -3 }}>
-              {range}
-            </Text>
-            <Text className="text-[11px] font-label text-on-surface-variant pb-2">km</Text>
+            <Text className="text-on-surface font-display-coui tabular-nums">{range}</Text>
+            <Text className="text-[12px] font-label text-on-surface-variant pb-1">km</Text>
           </View>
-          <View className="items-end pb-2">
-            <Text className="text-[12px] font-body text-on-surface-variant leading-snug">
-              {/* 已解锁是高风险提示态，用 error 文字色单独强调，其余仍是次要文字色。 */}
-              <Text style={unlocked ? { color: palette.error } : undefined}>{lockText}</Text>
-              {` · ${fiveDoorText(status)} · 尾门${tailgateText}`}
-            </Text>
-            <Text className="text-[12px] font-body text-on-surface-variant leading-snug">
-              {`窗 ${windowPercent(status)}% · 帘 ${shadePercent}% · ${solarText}`}
-            </Text>
+          <View className="items-end gap-1">
+            <View className="flex-row items-center gap-1 rounded-full bg-primary-container px-3 py-1">
+              {charging ? <View className="w-2 h-2 rounded-full bg-positive" /> : null}
+              <Text className="text-[11px] font-label" style={{ color: palette.accent }}>
+                {charging ? '充电中' : socKnown ? '未充电' : '状态未知'}
+              </Text>
+            </View>
+            <Text className="text-[20px] font-headline-sm text-primary tabular-nums">{socText}</Text>
           </View>
         </View>
         {/*
-          40 格刻度：无电量读数时整排放灰（不画任何格）——与真实 0% 区分开：
+          20 段进度轨：无电量读数时整排放灰（不画任何格）——与真实 0% 区分开：
           真实 0% 是一排正常对比的灰色刻度，而「不知道」整排都淡下去。
         */}
         <View
           testID="soc-ticks"
-          className="mt-2.5 flex-row justify-between items-center h-3"
+          className="mt-4 flex-row justify-between items-center h-3"
           style={socKnown ? undefined : { opacity: 0.35 }}>
-          {Array.from({ length: SOC_TICK_COUNT }).map((_, index) => (
+          {Array.from({ length: ENERGY_SEGMENTS }).map((_, index) => (
             <View
               key={index}
-              className="w-[2px] h-3"
-              style={{ backgroundColor: index < filledTicks ? palette['on-surface'] : palette['outline-variant'] }}
+              className="w-[8px] h-3 rounded-full"
+              style={{
+                backgroundColor:
+                  index < filledSegments ? palette.accent : palette['outline-variant'],
+              }}
             />
           ))}
         </View>
-        <View className="mt-1.5 flex-row items-center justify-between">
-          <Text
-            testID="soc-line"
-            className="text-[11px] font-label tracking-wider"
-            style={{ color: charging ? palette.secondary : palette['on-surface-variant'] }}>
-            {socLine}
+        <View className="mt-2 flex-row items-center justify-between">
+          <Text testID="soc-line" className="text-[12px] font-label text-on-surface-variant">
+            {battery.chargeText ?? (socKnown ? '未充电' : '电量暂无读数')}
           </Text>
-          <Text className="text-[11px] font-label text-on-surface-variant tabular-nums">
+          <Text className="text-[12px] font-label text-on-surface-variant tabular-nums">
             {`${socText} / 100`}
+          </Text>
+        </View>
+        <View className="mt-4 pt-4 flex-row border-t border-outline-variant">
+          <View className="flex-1">
+            <Text className="text-[12px] font-label text-on-surface-variant">剩余续航</Text>
+            <Text className="mt-1 text-[20px] font-headline-sm text-on-surface tabular-nums">
+              {range}
+              <Text className="text-[12px] font-label text-on-surface-variant"> km</Text>
+            </Text>
+          </View>
+          <View className="flex-1 border-l border-outline-variant pl-3">
+            <Text className="text-[12px] font-label text-on-surface-variant">电量</Text>
+            <Text className="mt-1 text-[20px] font-headline-sm text-on-surface tabular-nums">
+              {battery.known ? socText.replace('%', '') : DASH}
+              <Text className="text-[12px] font-label text-on-surface-variant"> %</Text>
+            </Text>
+          </View>
+          <View className="flex-1 border-l border-outline-variant pl-3">
+            <Text className="text-[12px] font-label text-on-surface-variant">总里程</Text>
+            <Text className="mt-1 text-[20px] font-headline-sm text-on-surface tabular-nums">
+              {mileageText}
+              <Text className="text-[12px] font-label text-on-surface-variant"> km</Text>
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      {/* 车身状态条：两行只读摘要 */}
+      <View className="mt-4 gap-2">
+        <View className="rounded-card border border-outline-variant bg-surface px-4 py-3 flex-row items-center">
+          {/* 已解锁是高风险提示态，用 error 文字色单独强调，其余仍是次要文字色。 */}
+          <Text className="text-[12px] font-label" style={{ color: unlocked ? palette.error : palette.success }}>
+            {lockText}
+          </Text>
+          <Text className="text-[12px] font-label text-on-surface-variant">
+            {`  · ${fiveDoorText(status)} · 尾门${tailgateText}`}
+          </Text>
+        </View>
+        <View className="rounded-card border border-outline-variant bg-surface px-4 py-3">
+          <Text className="text-[12px] font-label text-on-surface-variant">
+            {`窗 ${windowPercent(status)}% · 帘 ${shadePercent}% · ${solarText}`}
           </Text>
         </View>
       </View>
@@ -496,7 +537,7 @@ export function ControlScreen(props: {
                 disabled={pending}
                 accessibilityLabel={QUICK_META[id].label}
                 className="flex-1 items-center justify-center gap-1.5 py-2.5 px-1 rounded-lg"
-                radius={8}
+                radius={24}
                 borderColor={failed ? palette.error : undefined}
                 style={{
                   backgroundColor: background,

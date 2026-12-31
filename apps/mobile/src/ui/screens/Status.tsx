@@ -166,7 +166,7 @@ function ChargeLimitCard({ layout }: { layout: ChargeGaugeLayout }) {
 
   return (
     <View
-      className="mt-3 bg-surface-container border border-outline-variant p-3"
+      className="mt-3 rounded-card bg-surface border border-outline-variant p-3"
       testID="status-charge-card"
       accessibilityLabel={`充电上限标尺：当前电量 ${socText}，充电上限 ${limitText}${
         socExceedsLimit ? '，已超出上限' : ''
@@ -362,7 +362,7 @@ function Wireframe() {
 }
 
 function Panel({ children }: { children: ReactNode }) {
-  return <View className="bg-surface-container border border-outline-variant">{children}</View>;
+  return <View className="rounded-card bg-surface border border-outline-variant overflow-hidden">{children}</View>;
 }
 
 export function StatusScreen({
@@ -543,7 +543,7 @@ export function StatusScreen({
           }>
           上次充电统计
         </SectionLabel>
-        <View className="border border-outline-variant bg-surface-container">
+        <View className="rounded-card border border-outline-variant bg-surface overflow-hidden">
           <View className="flex-row">
             <StatCell
               label="用电量"
@@ -589,7 +589,7 @@ export function StatusScreen({
           }>
           四轮胎压监测
         </SectionLabel>
-        <View className="bg-surface-container border border-outline-variant p-3">
+        <View className="rounded-card bg-surface border border-outline-variant p-3">
           <View className="flex-row items-center gap-2">
             <View className="flex-1 justify-between h-44 py-2">
               <TireCell label="左前 FL" value={pressureBar(tpms?.tpms_pressure_fl)} />
