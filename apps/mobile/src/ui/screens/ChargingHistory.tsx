@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { SheetShell, SectionLabel, usePalette } from '../components';
+import { SheetShell, SectionLabel } from '../components';
+import { usePalette } from '../../core/theme';
 import {
   summarizeChargeHistory,
   type ChargingRecord,

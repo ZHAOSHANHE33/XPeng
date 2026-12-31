@@ -68,6 +68,11 @@ jobs:
           git show 76e6d29^:packages/protocol/src/generated/secrets.ts > packages/protocol/src/generated/secrets.ts
           git show 76e6d29^:packages/protocol/src/generated/clientCert.ts > packages/protocol/src/generated/clientCert.ts
 
+      - name: Typecheck mobile
+        # 类型检查能拦住「导入不存在的导出 / 引用已删除变量」这类打包阶段不报错、
+        # 装机首屏才 ReferenceError 闪退的问题（v0.24.0 首屏闪退即属此类）。
+        run: cd apps/mobile && npx tsc --noEmit
+
       - name: Build release APKs
         env:
           XP_RELEASE_STORE_PASSWORD: xpenglive2026

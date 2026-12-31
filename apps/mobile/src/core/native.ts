@@ -384,7 +384,13 @@ const couiNavModule = NativeModules.CouiNav as
     }
   | undefined;
 
-const couiNavEmitter = couiNavModule ? new NativeEventEmitter(couiNavModule) : null;
+// 原生模块未实现 addListener/removeListeners；RN 0.88 的 NativeEventEmitter 在两者缺失时
+// 会跳过模块计数、仅走 RCTDeviceEventEmitter，行为安全，这里按实际能力做类型断言。
+const couiNavEmitter = couiNavModule
+  ? new NativeEventEmitter(
+      couiNavModule as unknown as ConstructorParameters<typeof NativeEventEmitter>[0],
+    )
+  : null;
 
 export const couiNav = {
   available: !!couiNavModule,

@@ -335,6 +335,7 @@ export function Keycap({
   borderBottomWidth?: number;
   testID?: string;
 }) {
+  const scheme = useScheme();
   const [pressed, setPressed] = useState(false);
   const overlayStyle: ViewStyle = {
     borderRadius: radius,

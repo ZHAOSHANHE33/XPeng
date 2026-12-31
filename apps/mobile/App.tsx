@@ -1335,7 +1335,9 @@ function Shell({ onOpenAdbPush }: { onOpenAdbPush: () => void }) {
       if (s.kind !== 'active' || vehicleRef.current) return;
       const acc = await readPassiveAccount().catch(() => null);
       if (cancelled || !acc?.vin) return;
-      if (vehicleRef.current?.vin === acc.vin) return;
+      // 跨 await 后 ref 可能已被其它路径写入，显式断言避免被上方的窄化误判为 never。
+      const currentVin = (vehicleRef.current as Vehicle | null)?.vin;
+      if (currentVin === acc.vin) return;
       void loadVehicleAndConnect(s.session.uid);
     };
     const timer = setInterval(() => {
