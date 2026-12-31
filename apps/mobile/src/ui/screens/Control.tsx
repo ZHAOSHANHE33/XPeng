@@ -508,7 +508,7 @@ export function ControlScreen(props: {
                   accessibilityRole="button"
                   accessibilityLabel={QUICK_META[id].label}
                   testID={`quick-keycap-${id}`}
-                  className="flex-1 items-center justify-center gap-1.5 py-2.5 px-1 rounded-lg"
+                  className="flex-1 items-center justify-center gap-2 py-3 px-1 rounded-lg"
                   style={{
                     backgroundColor: palette['surface-variant'],
                     borderWidth: 1,
@@ -516,7 +516,7 @@ export function ControlScreen(props: {
                     borderColor: palette.outline,
                   }}>
                   <Text
-                    className="text-[20px] font-icon"
+                    className="text-[24px] font-icon"
                     style={{ color: palette['on-surface-variant'] }}>
                     {Icon[iconFor(id)]}
                   </Text>
@@ -536,7 +536,7 @@ export function ControlScreen(props: {
                 onPress={() => runQuick(id)}
                 disabled={pending}
                 accessibilityLabel={QUICK_META[id].label}
-                className="flex-1 items-center justify-center gap-1.5 py-2.5 px-1 rounded-lg"
+                className="flex-1 items-center justify-center gap-2 py-3 px-1 rounded-lg"
                 radius={24}
                 borderColor={failed ? palette.error : undefined}
                 style={{
@@ -562,7 +562,7 @@ export function ControlScreen(props: {
                 {pending ? (
                   <SpinnerIcon size={20} color={foreground} />
                 ) : (
-                  <Text className="text-[20px] font-icon" style={{ color: iconColor }}>
+                  <Text className="text-[24px] font-icon" style={{ color: iconColor }}>
                     {Icon[iconFor(id)]}
                   </Text>
                 )}
@@ -786,14 +786,14 @@ function RemoteStartKeycap({
       accessibilityLabel="远程启动"
       accessibilityState={degraded ? { disabled: true } : undefined}
       accessibilityHint={!active && reason ? reason : undefined}
-      className="flex-1 items-center justify-center gap-1.5 py-2.5 px-1 rounded-lg"
+      className="flex-1 items-center justify-center gap-2 py-3 px-1 rounded-lg"
       style={{
         backgroundColor: background,
         borderWidth: 1,
         borderStyle: degraded ? 'dashed' : 'solid',
         borderColor,
       }}>
-      <Text className="text-[20px] font-icon" style={{ color: iconColor }}>
+      <Text className="text-[24px] font-icon" style={{ color: iconColor }}>
         {Icon[QUICK_META.remoteStart.icon]}
       </Text>
       {active ? (

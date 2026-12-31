@@ -23,6 +23,7 @@ import type { UpdateState } from '../../core/update';
 import type { ReleasesWindow } from '../../core/changelog-types';
 import type { DebugUpdateName } from '../update-changelog-modal';
 import { HairlineRow, HardwareSwitch, Keycap, ScreenScroll, SectionLabel, SpinnerIcon } from '../components';
+import { Icon, type IconName } from '../icons';
 import { usePalette } from '../../core/theme';
 
 const THEME_OPTIONS: Array<{ key: ThemeMode; label: string }> = [
@@ -338,11 +339,14 @@ export function SettingsScreen(props: {
         {vehicles.length > 1 ? (
           <Card>
             <View className="flex-row items-center justify-between px-3 py-2.5 min-h-[44px]">
-              <View className="flex-1 pr-3">
-                <Text className="text-[14px] font-body text-on-surface">切换车辆</Text>
-                <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">
-                  {`当前共 ${vehicles.length} 辆车`}
-                </Text>
+              <View className="flex-1 pr-3 flex-row items-center">
+                <RowIcon name="directions_car" />
+                <View className="flex-1">
+                  <Text className="text-[14px] font-body text-on-surface">切换车辆</Text>
+                  <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">
+                    {`当前共 ${vehicles.length} 辆车`}
+                  </Text>
+                </View>
               </View>
               <Pressable
                 onPress={onOpenVehicleSwitch}
@@ -361,7 +365,10 @@ export function SettingsScreen(props: {
           {bleKeyTier === 'verified' ? (
             <>
               <View className="flex-row items-center justify-between px-3 py-2.5 min-h-[44px]">
-                <Text className="text-[14px] font-body text-on-surface">本车蓝牙数字钥匙</Text>
+                <View className="flex-1 flex-row items-center pr-3">
+                  <RowIcon name="bluetooth" />
+                  <Text className="text-[14px] font-body text-on-surface">本车蓝牙数字钥匙</Text>
+                </View>
                 <HardwareSwitch
                   value={bleKeyEnabled ?? false}
                   onChange={onBleKeyChange}
@@ -384,7 +391,10 @@ export function SettingsScreen(props: {
                 </Text>
               </View>
               <View className="flex-row items-center justify-between px-3 py-2.5 border-b border-outline-variant min-h-[44px]">
-                <Text className="text-[14px] font-body text-on-surface">本车蓝牙数字钥匙</Text>
+                <View className="flex-1 flex-row items-center pr-3">
+                  <RowIcon name="bluetooth" />
+                  <Text className="text-[14px] font-body text-on-surface">本车蓝牙数字钥匙</Text>
+                </View>
                 <HardwareSwitch
                   value={bleKeyEnabled ?? false}
                   onChange={onBleKeyChange}
@@ -432,11 +442,14 @@ export function SettingsScreen(props: {
         {/* 多车型适配实验室（Issue #22）：按当前车型显隐，两个开关独立、默认关闭、按车分桶 */}
         {showExpRanging || showExpV3 ? (
           <Card>
-            <View className="px-3 py-2.5 border-b border-outline-variant">
-              <Text className="text-[14px] font-body text-on-surface">多车型适配实验室</Text>
-              <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">
-                仅对部分车型开放，用于验证蓝牙近场能力，按车独立记忆
-              </Text>
+            <View className="px-3 py-2.5 border-b border-outline-variant flex-row items-center">
+              <RowIcon name="explore" />
+              <View className="flex-1">
+                <Text className="text-[14px] font-body text-on-surface">多车型适配实验室</Text>
+                <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">
+                  仅对部分车型开放，用于验证蓝牙近场能力，按车独立记忆
+                </Text>
+              </View>
             </View>
             {showExpRanging ? (
               <>
@@ -524,7 +537,10 @@ export function SettingsScreen(props: {
             </>
           )}
           <View className="flex-row items-center justify-between px-3 py-2.5 border-b border-outline-variant min-h-[44px]">
-            <Text className="text-[14px] font-body text-on-surface">靠近自动解闭锁</Text>
+            <View className="flex-1 flex-row items-center pr-3">
+              <RowIcon name="lock_open" />
+              <Text className="text-[14px] font-body text-on-surface">靠近自动解闭锁</Text>
+            </View>
             <HardwareSwitch
               value={proximityEnabled}
               onChange={onProximityChange}
@@ -533,11 +549,14 @@ export function SettingsScreen(props: {
             />
           </View>
           <View className="flex-row items-center justify-between px-3 py-2.5 border-b border-outline-variant min-h-[44px]">
-            <View>
-              <Text className="text-[14px] font-body text-on-surface-variant">触发阈值</Text>
-              <Text className="text-[11px] font-label text-on-surface mt-0.5 tabular-nums">
-                {`${thresholds.nearRssi} dBm`}
-              </Text>
+            <View className="flex-1 flex-row items-center pr-3">
+              <RowIcon name="gps_fixed" />
+              <View>
+                <Text className="text-[14px] font-body text-on-surface-variant">触发阈值</Text>
+                <Text className="text-[11px] font-label text-on-surface mt-0.5 tabular-nums">
+                  {`${thresholds.nearRssi} dBm`}
+                </Text>
+              </View>
             </View>
             <Pressable
               onPress={() => (bluetoothReady ? onRecalibrate() : onUnsupported('蓝牙未连接'))}
@@ -549,11 +568,14 @@ export function SettingsScreen(props: {
             </Pressable>
           </View>
           <View className="flex-row items-center justify-between px-3 py-2.5 border-b border-outline-variant min-h-[44px]">
-            <View className="flex-1 pr-3">
-              <Text className="text-[14px] font-body text-on-surface-variant">例外规则</Text>
-              <Text className="text-[11px] font-label text-on-surface mt-0.5">
-                {suppressionSummary}
-              </Text>
+            <View className="flex-1 pr-3 flex-row items-center">
+              <RowIcon name="shield" />
+              <View className="flex-1">
+                <Text className="text-[14px] font-body text-on-surface-variant">例外规则</Text>
+                <Text className="text-[11px] font-label text-on-surface mt-0.5">
+                  {suppressionSummary}
+                </Text>
+              </View>
             </View>
             <Pressable
               onPress={onEditSuppression}
@@ -565,7 +587,10 @@ export function SettingsScreen(props: {
             </Pressable>
           </View>
           <View className="px-3 py-2.5">
-            <Text className="text-[14px] font-body text-on-surface-variant">后台保活设置</Text>
+            <View className="flex-row items-center">
+              <RowIcon name="power" />
+              <Text className="text-[14px] font-body text-on-surface-variant">后台保活设置</Text>
+            </View>
             <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">
               息屏自动解闭锁需要持续后台扫描；请关闭本应用的电池优化限制，并在应用详情中允许自启动/后台运行。
             </Text>
@@ -603,25 +628,28 @@ export function SettingsScreen(props: {
       {/* 偏好与扩展 */}
       <Group label="偏好与扩展">
         <Card>
-          <View className="px-3 py-2.5 border-b border-outline-variant">
-            <Text className="text-[14px] font-body text-on-surface">外观与主题</Text>
-            <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">切换后即时生效</Text>
+          <View className="px-3 py-2.5 border-b border-outline-variant flex-row items-center">
+            <RowIcon name="palette" />
+            <View className="flex-1">
+              <Text className="text-[14px] font-body text-on-surface">外观与主题</Text>
+              <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">切换后即时生效</Text>
+            </View>
           </View>
           <View className="p-3">
-            <View className="bg-surface-container p-1 flex-row gap-1 rounded-full">
+            <View className="bg-surface-container p-1 flex-row gap-1 rounded-full h-10">
               {THEME_OPTIONS.map((option) => {
                 const selected = theme === option.key;
                 return (
                   <Pressable
                     key={option.key}
                     onPress={() => onThemeChange(option.key)}
-                    className="flex-1 min-h-[44px] items-center justify-center rounded-full active:opacity-80"
+                    className="flex-1 h-8 items-center justify-center rounded-full active:opacity-80"
                     style={{
-                      backgroundColor: selected ? palette.primary : 'transparent',
+                      backgroundColor: selected ? palette['primary-container'] : 'transparent',
                     }}>
                     <Text
                       className="text-[11px] font-label"
-                      style={{ color: selected ? palette['on-primary'] : palette['on-surface'] }}>
+                      style={{ color: selected ? palette.accent : palette['on-surface-variant'] }}>
                       {option.label}
                     </Text>
                   </Pressable>
@@ -632,27 +660,30 @@ export function SettingsScreen(props: {
         </Card>
 
         <Card>
-          <View className="px-3 py-2.5 border-b border-outline-variant">
-            <Text className="text-[14px] font-body text-on-surface">界面字体</Text>
-            <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">
-              默认系统自带（ColorOS 字体）；切换后即时生效
-            </Text>
+          <View className="px-3 py-2.5 border-b border-outline-variant flex-row items-center">
+            <RowIcon name="tune" />
+            <View className="flex-1">
+              <Text className="text-[14px] font-body text-on-surface">界面字体</Text>
+              <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">
+                默认系统自带（ColorOS 字体）；切换后即时生效
+              </Text>
+            </View>
           </View>
           <View className="p-3">
-            <View className="bg-surface-container p-1 flex-row gap-1 rounded-full">
+            <View className="bg-surface-container p-1 flex-row gap-1 rounded-full h-10">
               {FONT_OPTIONS.map((option) => {
                 const selected = fontMode === option.key;
                 return (
                   <Pressable
                     key={option.key}
                     onPress={() => onFontModeChange(option.key)}
-                    className="flex-1 min-h-[44px] items-center justify-center rounded-full active:opacity-80"
+                    className="flex-1 h-8 items-center justify-center rounded-full active:opacity-80"
                     style={{
-                      backgroundColor: selected ? palette.primary : 'transparent',
+                      backgroundColor: selected ? palette['primary-container'] : 'transparent',
                     }}>
                     <Text
                       className="text-[11px] font-label"
-                      style={{ color: selected ? palette['on-primary'] : palette['on-surface'] }}>
+                      style={{ color: selected ? palette.accent : palette['on-surface-variant'] }}>
                       {option.label}
                     </Text>
                   </Pressable>
@@ -664,16 +695,19 @@ export function SettingsScreen(props: {
 
         <Card>
           <View className="flex-row items-center justify-between px-3 py-2.5 border-b border-outline-variant min-h-[44px]">
-            <View className="flex-1 pr-3">
-              <Text className="text-[14px] font-body text-on-surface">手表遥控</Text>
-              <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">
-                {watchGatewayText}
-              </Text>
-              {watchGatewayEnabled && watchGatewayConnection.error ? (
+            <View className="flex-1 pr-3 flex-row items-center">
+              <RowIcon name="sensors" />
+              <View className="flex-1">
+                <Text className="text-[14px] font-body text-on-surface">手表遥控</Text>
                 <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">
-                  {watchGatewayConnection.error}
+                  {watchGatewayText}
                 </Text>
-              ) : null}
+                {watchGatewayEnabled && watchGatewayConnection.error ? (
+                  <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">
+                    {watchGatewayConnection.error}
+                  </Text>
+                ) : null}
+              </View>
             </View>
             <HardwareSwitch
               value={watchGatewayAvailable && watchGatewayEnabled}
@@ -696,11 +730,14 @@ export function SettingsScreen(props: {
             accessibilityRole="button"
             accessibilityLabel="车机应用安装（ADB）"
             className="flex-row items-center justify-between px-3 py-2.5 min-h-[44px] active:translate-y-[1px]">
-            <View className="flex-1 pr-3">
-              <Text className="text-[14px] font-body text-on-surface">车机应用安装（ADB）</Text>
-              <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">
-                通过无线 ADB 把手机上的应用推送到车机并安装
-              </Text>
+            <View className="flex-1 pr-3 flex-row items-center">
+              <RowIcon name="open_in_browser" />
+              <View className="flex-1">
+                <Text className="text-[14px] font-body text-on-surface">车机应用安装（ADB）</Text>
+                <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">
+                  通过无线 ADB 把手机上的应用推送到车机并安装
+                </Text>
+              </View>
             </View>
             <Text className="text-[11px] font-label text-on-surface">去安装 &gt;</Text>
           </Pressable>
@@ -717,7 +754,10 @@ export function SettingsScreen(props: {
             accessibilityRole="button"
             accessibilityLabel={accountOpen ? '收起账号详情' : '展开账号详情'}
             className="flex-row items-center justify-between px-3 py-2.5 min-h-[44px] active:translate-y-[1px]">
-            <Text className="text-[14px] font-body text-on-surface">当前账号</Text>
+            <View className="flex-1 flex-row items-center pr-3">
+              <RowIcon name="badge" />
+              <Text className="text-[14px] font-body text-on-surface">当前账号</Text>
+            </View>
             <View className="flex-row items-center gap-1 flex-shrink ml-3">
               <Text className="text-[12px] font-label text-on-surface-variant flex-shrink" numberOfLines={1}>
                 {`${profile?.nickName || '—'} · ${profile?.mobile ? maskMobile(profile.mobile) : '—'}`}
@@ -749,7 +789,10 @@ export function SettingsScreen(props: {
             accessibilityRole="button"
             accessibilityLabel={vehicleOpen ? '收起车辆档案详情' : '展开车辆档案详情'}
             className="flex-row items-center justify-between px-3 py-2.5 min-h-[44px] active:translate-y-[1px]">
-            <Text className="text-[14px] font-body text-on-surface">车辆档案</Text>
+            <View className="flex-1 flex-row items-center pr-3">
+              <RowIcon name="directions_car" />
+              <Text className="text-[14px] font-body text-on-surface">车辆档案</Text>
+            </View>
             <View className="flex-row items-center gap-1 flex-shrink ml-3">
               <Text className="text-[12px] font-label text-on-surface-variant flex-shrink" numberOfLines={1}>
                 {`${vehicleModelLabel(vehicle) || '—'} · ${vehicle.totalMileage === undefined ? '—' : `${vehicle.totalMileage.toLocaleString()} km`}`}
@@ -776,7 +819,8 @@ export function SettingsScreen(props: {
       {/* 诊断与关于 */}
       <Group label="诊断与关于">
         <Card>
-          <View className="px-3 py-2.5 border-b border-outline-variant">
+          <View className="px-3 py-2.5 border-b border-outline-variant flex-row items-center">
+            <RowIcon name="checklist" />
             <Text className="text-[14px] font-body text-on-surface">诊断与车型体检</Text>
           </View>
           <View className="px-3 py-2.5 border-b border-outline-variant">
@@ -816,17 +860,23 @@ export function SettingsScreen(props: {
             </View>
           </View>
           <View className="flex-row items-center justify-between px-3 py-2.5 border-b border-outline-variant min-h-[44px]">
-            <Text className="text-[14px] font-body text-on-surface-variant">日志文件</Text>
+            <View className="flex-1 flex-row items-center pr-3">
+              <RowIcon name="history" />
+              <Text className="text-[14px] font-body text-on-surface-variant">日志文件</Text>
+            </View>
             <Text className="text-[11px] font-label text-on-surface tabular-nums">
               {logBytes === null ? '—' : formatBytes(logBytes)}
             </Text>
           </View>
           <View className="flex-row items-center justify-between px-3 py-2.5 border-b border-outline-variant min-h-[44px]">
-            <View className="flex-1 pr-3">
-              <Text className="text-[14px] font-body text-on-surface">详细判距日志</Text>
-              <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">
-                打开后记录每轮 RSSI 与状态切换
-              </Text>
+            <View className="flex-1 pr-3 flex-row items-center">
+              <RowIcon name="analytics" />
+              <View className="flex-1">
+                <Text className="text-[14px] font-body text-on-surface">详细判距日志</Text>
+                <Text className="text-[11px] font-label text-on-surface-variant mt-0.5">
+                  打开后记录每轮 RSSI 与状态切换
+                </Text>
+              </View>
             </View>
             <HardwareSwitch
               value={verboseLog}
@@ -871,11 +921,15 @@ export function SettingsScreen(props: {
         </Card>
 
         <Card>
-          <View className="px-3 py-2.5 border-b border-outline-variant">
+          <View className="px-3 py-2.5 border-b border-outline-variant flex-row items-center">
+            <RowIcon name="hub" />
             <Text className="text-[14px] font-body text-on-surface">通讯与遥测连接</Text>
           </View>
           <View className="flex-row items-center justify-between px-3 py-2.5 border-b border-outline-variant">
-            <Text className="text-[14px] font-body text-on-surface-variant">云端状态</Text>
+            <View className="flex-1 flex-row items-center pr-3">
+              <RowIcon name="wifi" />
+              <Text className="text-[14px] font-body text-on-surface-variant">云端状态</Text>
+            </View>
             <View className="flex-row items-center gap-1.5">
               <View
                 className="w-1.5 h-1.5 rounded-full"
@@ -901,7 +955,8 @@ export function SettingsScreen(props: {
         </Card>
 
         <Card>
-          <View className="px-3 py-2.5 border-b border-outline-variant">
+          <View className="px-3 py-2.5 border-b border-outline-variant flex-row items-center">
+            <RowIcon name="info" />
             <Text className="text-[14px] font-body text-on-surface">关于客户端与更新</Text>
           </View>
           <Pressable onPress={handleVersionTap}>
@@ -1257,6 +1312,19 @@ function Card({ children }: { children: ReactNode }) {
     <View className="bg-surface border border-outline-variant rounded-card overflow-hidden">
       {children}
     </View>
+  );
+}
+
+/** COUI Item 行首图标：24px 线性字形，次要色，纯装饰不进无障碍树。 */
+function RowIcon({ name }: { name: IconName }) {
+  return (
+    <Text
+      accessible={false}
+      importantForAccessibility="no"
+      className="text-[20px] font-icon text-on-surface-variant mr-3"
+      style={{ width: 24 }}>
+      {Icon[name]}
+    </Text>
   );
 }
 
