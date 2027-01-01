@@ -484,7 +484,10 @@ export function SettingsScreen(props: {
           {bleKeyTier === 'verified' || bleKeyTier === 'theoretical' ? (
             <View className="px-3 py-2.5 border-t border-outline-variant">
               <View className="flex-row items-center justify-between min-h-[24px]">
-                <Text className="text-[14px] font-body text-on-surface">离线蓝牙凭证</Text>
+                <View className="flex-row items-center">
+                  <RowIcon name="vpn_key" />
+                  <Text className="text-[14px] font-body text-on-surface">离线蓝牙凭证</Text>
+                </View>
                 <Text
                   testID="ble-vault-status"
                   className="text-[12px] font-label text-on-surface-variant">
@@ -506,7 +509,7 @@ export function SettingsScreen(props: {
                   accessibilityRole="button"
                   accessibilityLabel={bleVaultRefreshLabel}
                   style={bleVaultRefreshDisabled ? { opacity: 0.4 } : undefined}
-                  className="flex-1 min-h-[48px] px-3 py-2 flex-row items-center justify-center gap-1 border border-outline-variant bg-surface-container-low active:translate-y-[1px]">
+                  className="flex-1 min-h-[44px] px-3 py-2 flex-row items-center justify-center gap-1 rounded bg-surface-container active:opacity-80">
                   {bleVault.refreshing ? (
                     <SpinnerIcon size={12} className="text-on-surface" />
                   ) : null}
@@ -521,7 +524,7 @@ export function SettingsScreen(props: {
                   accessibilityRole="button"
                   accessibilityLabel="清除本地凭证"
                   style={clearingBleVault ? { opacity: 0.4 } : undefined}
-                  className="flex-1 min-h-[48px] px-3 py-2 items-center justify-center border border-outline-variant bg-surface-container-low active:translate-y-[1px]">
+                  className="flex-1 min-h-[44px] px-3 py-2 items-center justify-center rounded bg-surface-container active:opacity-80">
                   <Text className="text-[11px] font-label text-on-surface">
                     清除本地凭证
                   </Text>

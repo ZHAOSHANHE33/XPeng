@@ -721,13 +721,14 @@ function contrast(fg: string, bg: string): number {
 }
 
 test('warning palette keys exist in both themes with the contracted values', () => {
+  // COUI 凝光色板契约（与 apps/mobile/src/core/colors.ts 同步）。
   const expected: Record<string, [string, string]> = {
-    warning: ['#B45309', '#F59E0B'],
-    'on-warning': ['#FFFFFF', '#161614'],
-    'warning-container': ['#FEF3C7', '#3B2809'],
-    'on-warning-container': ['#78350F', '#FDE68A'],
-    'remote-start-track': ['#DCD8D0', '#4A4842'],
-    'warning-track': ['#EED39A', '#5C4314'],
+    warning: ['#FFB200', '#E5A100'],
+    'on-warning': ['#191919', '#101113'],
+    'warning-container': ['#FFF3D6', '#3A2E12'],
+    'on-warning-container': ['#7A4B00', '#FFE0A3'],
+    'remote-start-track': ['#E6E6E6', '#333336'],
+    'warning-track': ['#FFD27F', '#5C4314'],
   };
   for (const [key, [light, dark]] of Object.entries(expected)) {
     assert.equal(LIGHT_COLORS[key], light, `LIGHT_COLORS['${key}']`);

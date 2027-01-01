@@ -66,9 +66,9 @@ export const LIGHT_COLORS: Record<string, string> = {
   'warning-container': '#FFF3D6',
   'on-warning-container': '#7A4B00',
   'remote-start-track': '#E6E6E6',
-  'warning-track': '#FFE2A8',
+  'warning-track': '#FFD27F',
   // 蓝色小字在白底 ≥4.5:1 的可读前景。
-  'accent-ink': '#0066CC',
+  'accent-ink': '#005FBF',
 };
 
 /** COUI 深色色板：键名与明色完全一致，只换取值。 */
@@ -131,7 +131,7 @@ export const DARK_COLORS: Record<string, string> = {
   'warning-container': '#3A2E12',
   'on-warning-container': '#FFE0A3',
   'remote-start-track': '#333336',
-  'warning-track': '#3A2E12',
+  'warning-track': '#5C4314',
   'accent-ink': '#66B8FF',
 };
 

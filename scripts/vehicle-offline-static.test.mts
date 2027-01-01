@@ -205,7 +205,7 @@ test('probeAndLogRemoteCapabilities / probeUnsupportedKeyMeta 等云端探测在
 
   const body = switchBody();
   assert.match(body, /const offlineSwitch = opts\?\.offline === true \|\| cloudOfflineRef\.current;/);
-  assert.match(body, /if \(stillCurrent\(\) && !offlineSwitch && bleTier\(next\.vehicleTypeCode\) === 'unsupported'\)/);
+  assert.match(body, /if \(stillCurrent\(\) && !offlineSwitch && (?:!isPassiveMode\(\) && )?bleTier\(next\.vehicleTypeCode\) === 'unsupported'\)/);
   assert.match(body, /if \(stillCurrent\(\) && !offlineSwitch && !cloudOfflineRef\.current\)/);
 
   const ensure = sliceBetween(APP_TSX, 'const ensureRemoteCapabilities = useCallback', 'const copyHealthReport = useCallback');
